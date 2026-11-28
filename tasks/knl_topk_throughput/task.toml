@@ -1,0 +1,9 @@
+id = "knl_topk_throughput"
+title = "Exact top-k inner product search in blocks"
+camp = "kernel"
+topic = "Blocked retrieval kernels"
+difficulty = "hard"
+expert_minutes = 50
+requires_gpu = false
+numeric = true
+exports = ["topk_inner_product"]

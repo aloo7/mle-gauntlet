@@ -1,0 +1,9 @@
+id = "dat_minhash"
+title = "near-duplicate detection with MinHash and LSH"
+camp = "data"
+topic = "Data engineering"
+difficulty = "frontier"
+expert_minutes = 90
+requires_gpu = false
+numeric = true
+exports = ["MERSENNE_P", "shingle_hashes", "make_params", "minhash", "signature", "estimate_jaccard", "exact_jaccard", "choose_bands", "candidate_pairs", "near_duplicates"]

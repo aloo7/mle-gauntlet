@@ -1,0 +1,9 @@
+id = "inf_spec_decode"
+title = "Speculative decoding step that provably samples the target distribution"
+camp = "inference"
+topic = "LLM inference"
+difficulty = "frontier"
+expert_minutes = 90
+requires_gpu = false
+numeric = true
+exports = ["speculative_step"]
