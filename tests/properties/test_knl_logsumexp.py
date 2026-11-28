@@ -23,9 +23,21 @@ def test_log_softmax_matches_decimal(x):
             # -log p_i = log(1 + sum of exp(others - a)), exact at 80 digits for the gaps used.
             t = sum((g.exp() for g in d), Decimal(0))
             want = -(t - t * t / 2 if t < Decimal("1e-35") else (1 + t).ln())
-            assert abs(Decimal(float(got[i])) - want) <= Decimal("1e-10") * abs(want) + Decimal(
-                "1e-300"
-            )
+            ulp = Decimal(float(np.spacing(abs(float(want)))))
+            slack = Decimal("0.75") * ulp + Decimal("1e-280")
+            assert abs(Decimal(float(got[i])) - want) <= slack
+
+
+@given(vectors)
+def test_logsumexp_of_log_probabilities_keeps_its_digits(x):
+    y = ref.log_softmax(x)
+    with localcontext() as ctx:
+        ctx.prec = 80
+        d = sorted((Decimal(float(b)) for b in y), reverse=True)
+        t = sum(((b - d[0]).exp() for b in d[1:]), Decimal(0))
+        want = d[0] + (t - t * t / 2 if t < Decimal("1e-35") else (1 + t).ln())
+        bound = Decimal("1e-26") * (1 + abs(d[0]))
+        assert abs(Decimal(float(ref.logsumexp(y))) - want) <= bound + abs(want) * Decimal("2e-16")
 
 
 @given(vectors, st.floats(-1e3, 1e3))

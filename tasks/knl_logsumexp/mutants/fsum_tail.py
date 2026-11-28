@@ -1,5 +1,5 @@
-"""Correct, written as an explicit loop over slices with math.fsum instead of array tricks."""
-
+# MUTANT: Sums the tail exactly with math.fsum, but x - m, exp and log1p still round in float64.
+# WHY: fsum feels exact, so people stop looking. The sum was never the only place that rounds.
 import math
 
 import numpy as np

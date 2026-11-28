@@ -4,7 +4,7 @@ from decimal import Decimal, getcontext
 
 import numpy as np
 
-from gauntlet import Check, checker, close, exact_equal, is_array, rng
+from gauntlet import Check, checker, close, exact_equal, expect, is_array, median_time, rng
 
 CHECKS: list[Check] = []
 check = checker(CHECKS)
@@ -15,7 +15,7 @@ getcontext().Emax = 10**9
 
 def dec_lse(v):
     """Exact log(sum(exp)) as a Decimal, or None for the empty sum."""
-    v = [Decimal(float(a)) for a in v if a != -np.inf]
+    v = [a if isinstance(a, Decimal) else Decimal(float(a)) for a in v if a != -np.inf]
     if not v:
         return None
     m = max(v)
@@ -25,18 +25,25 @@ def dec_lse(v):
 
 
 def dec_log_softmax(v):
+    """Exact log probabilities: log p = -logsumexp(v - a), subtracted before any rounding."""
+    d = [None if a == -np.inf else Decimal(float(a)) for a in v]
     out = []
-    for a in v:
-        if a == -np.inf:
-            out.append(-np.inf)
-            continue
-        # log p = -logsumexp(v - a), so the subtraction happens before anything is rounded.
-        d = [Decimal(float(b)) - Decimal(float(a)) for b in v if b != -np.inf]
-        m = max(d)
-        d.remove(m)
-        t = sum(((b - m).exp() if b - m > -(10**6) else Decimal(0) for b in d), Decimal(0))
-        out.append(float(-m - (t - t * t / 2 if t < Decimal("1e-30") else (1 + t).ln())))
-    return np.array(out)
+    for a in d:
+        out.append(None if a is None else -dec_lse([b - a for b in d if b is not None]))
+    return out
+
+
+def floats(values):
+    return np.array([-np.inf if v is None else float(v) for v in values])
+
+
+def within_ulps(got, exact, name, extra=0.0):
+    """Error against exact Decimals of at most 0.75 ulp of the result's own dtype, plus extra."""
+    for g, r in zip(np.ravel(got), exact, strict=True):
+        ulp = Decimal(float(np.spacing(np.abs(got.dtype.type(float(r))))))
+        err = abs(Decimal(float(g)) - r) if np.isfinite(g) else Decimal("inf")
+        bound = Decimal("0.75") * ulp + Decimal(extra)
+        expect(err <= bound, f"{name}: got {g!r}, exact {r:.20e}, error {err / ulp:.2f} ulp")
 
 
 def quiet(fn, *a, **k):
@@ -51,7 +58,7 @@ def matches_decimal_on_ordinary_values(sol):
     got = is_array(quiet(sol.logsumexp, x, axis=1), (6,), np.float64)
     close(got, np.array([float(dec_lse(r)) for r in x]), rtol=1e-12, atol=1e-15)
     got = is_array(quiet(sol.log_softmax, x), (6, 9), np.float64)
-    close(got, np.stack([dec_log_softmax(r) for r in x]), rtol=1e-12, atol=1e-300)
+    close(got, np.stack([floats(dec_log_softmax(r)) for r in x]), rtol=1e-12, atol=1e-300)
 
 
 @check(req="R2", proves="large positive and negative logits neither overflow nor underflow")
@@ -100,7 +107,14 @@ def float32_contract(sol):
     got = is_array(quiet(sol.logsumexp, x, axis=-1), (2,), np.float32)
     close(got, np.array([float(dec_lse(r)) for r in x]), rtol=1e-6, atol=1e-37)
     got = is_array(quiet(sol.log_softmax, x), (2, 3), np.float32)
-    close(got, np.stack([dec_log_softmax(r) for r in x]), rtol=1e-6, atol=1e-37)
+    close(got, np.stack([floats(dec_log_softmax(r)) for r in x]), rtol=1e-6, atol=1e-37)
+    y = rng(4).normal(0, 4, size=(8, 7)).astype(np.float32)
+    within_ulps(
+        quiet(sol.logsumexp, y, axis=1), [dec_lse(r) for r in y], "float32 logsumexp", 1e-25
+    )
+    within_ulps(
+        quiet(sol.log_softmax, y), [e for r in y for e in dec_log_softmax(r)], "float32 log_softmax"
+    )
     many = np.zeros(4096, dtype=np.float32) + np.float32(-30.0)
     many[0] = 0.0
     close(quiet(sol.logsumexp, many), np.array(float(dec_lse(many))), rtol=1e-6)
@@ -120,17 +134,17 @@ def input_not_modified(sol):
 def dominant_entry_relative_accuracy(sol):
     for gap in (10.0, 20.0, 37.0, 40.0, 100.0, 700.0):
         x = np.array([0.0, -gap, -gap - 1.5, -gap])
-        close(quiet(sol.log_softmax, x), dec_log_softmax(x), rtol=1e-10, name=f"gap {gap}")
+        close(quiet(sol.log_softmax, x), floats(dec_log_softmax(x)), rtol=1e-10, name=f"gap {gap}")
         close(quiet(sol.logsumexp, x), np.array(float(dec_lse(x))), rtol=1e-10, name=f"gap {gap}")
         shifted = x + 64.0  # exactly representable shift
-        close(quiet(sol.log_softmax, shifted), dec_log_softmax(shifted), rtol=1e-10)
+        close(quiet(sol.log_softmax, shifted), floats(dec_log_softmax(shifted)), rtol=1e-10)
 
 
 @check(req="R4", proves="the dominant entry is found per slice, not once per array")
 def dominant_entry_moves_between_slices(sol):
     x = np.full((4, 4), -45.0)
     x[np.arange(4), [2, 0, 3, 1]] = [0.0, 8.0, -3.0, 16.0]
-    want = np.stack([dec_log_softmax(r) for r in x])
+    want = np.stack([floats(dec_log_softmax(r)) for r in x])
     close(quiet(sol.log_softmax, x, axis=1), want, rtol=1e-10)
     close(quiet(sol.log_softmax, x.T, axis=0), want.T, rtol=1e-10)
 
@@ -139,7 +153,7 @@ def dominant_entry_moves_between_slices(sol):
 def ties_at_the_maximum(sol):
     x = np.array([7.0, 7.0, -50.0, 7.0])
     close(quiet(sol.logsumexp, x), np.array(float(dec_lse(x))), rtol=1e-12)
-    close(quiet(sol.log_softmax, x), dec_log_softmax(x), rtol=1e-12)
+    close(quiet(sol.log_softmax, x), floats(dec_log_softmax(x)), rtol=1e-12)
 
 
 @check(req="R5", proves="all -inf slices give -inf and no NaN")
@@ -168,3 +182,81 @@ def empty_inputs(sol):
     close(got, np.full(3, -np.inf))
     is_array(quiet(sol.logsumexp, np.empty((3, 0)), axis=0), (0,), np.float64)
     is_array(quiet(sol.log_softmax, np.empty((3, 0))), (3, 0), np.float64)
+
+
+@check(req="R4", proves="log_softmax is within 0.75 ulp over many scales and offsets")
+def log_softmax_within_ulp(sol):
+    g = rng(5)
+    for scale, shift in (
+        (0.01, 0.0),
+        (1.0, 3.7),
+        (8.0, -41.3),
+        (8.0, 1e4),
+        (60.0, 0.1),
+        (0.3, 1e9),
+    ):
+        x = g.normal(0, scale, size=(5, 6)) + shift
+        want = [e for r in x for e in dec_log_softmax(r)]
+        within_ulps(is_array(quiet(sol.log_softmax, x), (5, 6), np.float64), want, f"scale {scale}")
+    # 1 + tail just above 1.0: a pair for 1 + tail is accurate, but a log that starts from a rounded
+    # 1 + tail cancels almost everything.
+    for k in range(120):
+        x = np.array([0.0, -36.5 - 0.004 * k])
+        want = dec_log_softmax(x)
+        within_ulps(quiet(sol.log_softmax, x), want, f"gap {-x[1]}")
+    # A dominant class: the result is the tail itself, from 1e-9 down to 1e-270.
+    for gap in (20.3, 33.1, 35.2, 35.9, 71.9, 75.1, 200.7, 620.2):
+        x = 2.3 + np.array([0.0, -gap, -gap - 0.4, -2 * gap])
+        want = dec_log_softmax(x)
+        within_ulps(quiet(sol.log_softmax, x), want, f"gap {gap}")
+
+
+@check(req="R4", proves="logsumexp is within 0.75 ulp over many scales, offsets and lengths")
+def logsumexp_within_ulp(sol):
+    g = rng(6)
+    for scale, shift in (
+        (0.01, 0.0),
+        (1.0, 3.7),
+        (8.0, -41.3),
+        (8.0, 1e4),
+        (60.0, 0.1),
+        (0.3, 1e9),
+    ):
+        x = g.normal(0, scale, size=(8, 5)) + shift
+        got = is_array(quiet(sol.logsumexp, x, axis=1), (8,), np.float64)
+        for k, r in enumerate(x):
+            within_ulps(got[k : k + 1], [dec_lse(r)], f"scale {scale}", 1e-26 * (1 + abs(max(r))))
+    for n in (2, 3, 17, 1000):
+        x = np.concatenate([[0.0], g.uniform(-30, -2, size=n - 1)])
+        within_ulps(quiet(sol.logsumexp, x[None], axis=1), [dec_lse(x)], f"maximum 0, {n} entries")
+
+
+@check(req="R4", proves="results that come from cancellation keep their digits")
+def logsumexp_under_cancellation(sol):
+    g = rng(7)
+    for scale in (0.5, 3.0, 12.0):
+        z = g.normal(0, scale, size=(6, 9))
+        # Build the normalised log probabilities here, so a wrong log_softmax cannot hide.
+        x = np.stack([floats(dec_log_softmax(r)) for r in z])
+        got = is_array(quiet(sol.logsumexp, x, axis=1), (6,), np.float64)
+        for k, r in enumerate(x):
+            extra = 1e-26 * (1 + abs(max(r)))
+            within_ulps(got[k : k + 1], [dec_lse(r)], f"normalised, scale {scale}", extra)
+    half = np.full(2, np.log(0.5))
+    within_ulps(quiet(sol.logsumexp, half[None], axis=1), [dec_lse(half)], "two halves", 1.6e-26)
+
+
+@check(req="R7", proves="the accurate version is array code, not a loop with arbitrary precision")
+def speed(sol):
+    x = rng(8).normal(0, 5, size=(10, 4000))
+
+    def naive():
+        m = x.max(axis=1, keepdims=True)
+        return m[:, 0] + np.log(np.exp(x - m).sum(axis=1))
+
+    base = median_time(naive, repeats=9, warmup=2)
+    for fn in (sol.logsumexp, sol.log_softmax):
+        took = median_time(lambda fn=fn: quiet(fn, x, axis=1), repeats=3)
+        expect(
+            took <= 1000 * base, f"{fn.__name__} takes {took / base:.0f} times the naive version"
+        )
