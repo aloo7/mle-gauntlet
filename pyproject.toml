@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mle-gauntlet"
+version = "0.1.0"
+description = "Frontier-hard ML engineering tasks with graders that are proven against planted bugs, and measured against frontier coding agents."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Ayush Tiwary" }]
+dependencies = ["numpy>=1.26,<3", "torch>=2.4"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-xdist>=3.6", "hypothesis>=6.100", "ruff>=0.8,<1", "mypy>=1.13,<3"]
+gpu = ["triton>=3.0; sys_platform == 'linux'"]
+
+[project.scripts]
+gauntlet = "gauntlet.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+gauntlet = ["py.typed"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "C4", "SIM", "RUF", "PT", "PLE", "PLW", "NPY"]
+ignore = ["RUF002", "RUF003", "SIM108", "PLW2901", "NPY002", "B017", "PT011", "RUF001"]
+
+[tool.ruff.lint.per-file-ignores]
+# Starters and mutants are wrong on purpose. Only syntax and undefined names are enforced there.
+"tasks/*/starter.py" = ["E501", "B", "SIM", "RUF", "PLW", "C4", "F841", "F401"]
+"tasks/*/mutants/*.py" = ["E501", "B", "SIM", "RUF", "PLW", "C4", "F841", "F401"]
+"review/*/starter.py" = ["E501", "B", "SIM", "RUF", "PLW", "C4", "F841", "F401"]
+"review/*/mutants/*.py" = ["E501", "B", "SIM", "RUF", "PLW", "C4", "F841", "F401"]
+"tests/cheats/*.py" = ["B", "SIM", "RUF", "PLW", "F"]
+
+[tool.mypy]
+strict = true
+packages = ["gauntlet"]
+mypy_path = "src"
+python_version = "3.11"
+[[tool.mypy.overrides]]
+module = ["torch.*"]
+follow_imports = "skip"
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

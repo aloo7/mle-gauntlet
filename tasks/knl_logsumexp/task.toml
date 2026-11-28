@@ -1,0 +1,9 @@
+id = "knl_logsumexp"
+title = "logsumexp and log_softmax with relative accuracy"
+camp = "kernel"
+topic = "Numerical computing"
+difficulty = "hard"
+expert_minutes = 45
+requires_gpu = false
+numeric = true
+exports = ["logsumexp", "log_softmax"]
