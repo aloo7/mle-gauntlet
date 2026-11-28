@@ -121,8 +121,8 @@ def render(text: str) -> str:
     for name, fn in BLOCKS.items():
         pat = re.compile(rf"(<!-- begin:{name} -->\n).*?(<!-- end:{name} -->)", re.S)
         if pat.search(text):
-            body = fn()
-            text = pat.sub(lambda m, body=body: f"{m[1]}{body}\n{m[2]}", text)
+            parts = pat.split(text, maxsplit=1)  # before, begin marker, end marker, after
+            text = f"{parts[0]}{parts[1]}{fn()}\n{parts[2]}{parts[3]}"
     return text
 
 

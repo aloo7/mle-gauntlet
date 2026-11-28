@@ -20,6 +20,7 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: mypy
+      - run: mypy --strict scripts
       - name: generated blocks are current
         run: python scripts/render_docs.py --check
       - name: no em or en dashes

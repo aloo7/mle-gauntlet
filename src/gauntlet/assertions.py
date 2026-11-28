@@ -11,7 +11,7 @@ import statistics
 import time
 import tracemalloc
 from collections.abc import Callable
-from typing import Any
+from typing import Any, TypeVar
 
 import numpy as np
 import torch
@@ -19,6 +19,8 @@ import torch
 # Largest share of any allowed error used so far, per check. The audit reads it: a reference that
 # needs most of its own tolerance means the tolerance will reject other correct solutions.
 headroom = [0.0]
+
+_T = TypeVar("_T")
 
 
 def expect(cond: object, msg: str) -> None:
@@ -185,7 +187,7 @@ def raises(
     raise AssertionError(f"expected {want}, but the call returned {_short(out)}")
 
 
-def peak_bytes(fn: Callable[[], object]) -> tuple[int, object]:
+def peak_bytes(fn: Callable[[], _T]) -> tuple[int, _T]:
     """Peak bytes allocated by fn() above the level at entry (tracemalloc, sees numpy buffers)."""
     tracemalloc.start()
     try:
