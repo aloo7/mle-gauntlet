@@ -1,0 +1,9 @@
+id = "rag_eval_harness"
+title = "Attribute retrieval and answer failures"
+camp = "retrieval"
+topic = "Character evidence, answer metrics and paired ablations"
+difficulty = "frontier"
+expert_minutes = 90
+requires_gpu = false
+numeric = true
+exports = ["evaluate"]

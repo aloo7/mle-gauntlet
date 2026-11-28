@@ -1,0 +1,9 @@
+id = "cmp_gptq"
+title = "GPTQ-lite: error-feedback weight quantisation with groups, dead columns and act-order"
+camp = "compression"
+topic = "Quantisation"
+difficulty = "frontier"
+expert_minutes = 180
+requires_gpu = false
+numeric = true
+exports = ["gptq_quantize"]

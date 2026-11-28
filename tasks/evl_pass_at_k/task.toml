@@ -1,0 +1,9 @@
+id = "evl_pass_at_k"
+title = "unbiased pass@k and paired inference"
+camp = "evaluation"
+topic = "Evaluation statistics"
+difficulty = "hard"
+expert_minutes = 45
+requires_gpu = false
+numeric = true
+exports = ["pass_at_k", "mean_pass_at_k", "paired_bootstrap"]

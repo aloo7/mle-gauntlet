@@ -1,0 +1,9 @@
+id = "evl_calibration"
+title = "calibration error and bounded temperature fitting"
+camp = "evaluation"
+topic = "Calibration"
+difficulty = "hard"
+expert_minutes = 50
+requires_gpu = false
+numeric = true
+exports = ["ece", "fit_temperature"]
