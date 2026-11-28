@@ -137,7 +137,81 @@ def logsumexp() -> list[dict[str, Any]]:
     ]
 
 
-SUITE: list[Callable[[], list[dict[str, Any]]]] = [online_softmax, ce_memory, fp8, logsumexp]
+def topk() -> list[dict[str, Any]]:
+    g = np.random.default_rng(0)
+    q, c = g.normal(size=(32, 16)), g.normal(size=(4000, 16))
+    sol = reference("knl_topk_throughput")
+
+    def loop() -> list[list[int]]:
+        out = []
+        for row_q in q:
+            pairs = sorted((-float(np.dot(row_q, row_c)), j) for j, row_c in enumerate(c))
+            out.append([j for _, j in pairs[:10]])
+        return out
+
+    fast_t = median_time(lambda: sol.topk_inner_product(q, c, 10, 1000), repeats=9, warmup=2)
+    slow_t = median_time(loop, repeats=3, warmup=1)
+    same = bool(np.array_equal(sol.topk_inner_product(q, c, 10, 1000)[0], np.array(loop())))
+    return [
+        row(
+            "knl_topk_throughput",
+            "Exact blocked top-10, 32 queries x 4000 rows, against a Python loop: time",
+            f"{fast_t * 1e3:.2f} ms against {slow_t * 1e3:.0f} ms, {slow_t / fast_t:.0f} times "
+            f"faster, same indices: {same}",
+            reference_seconds=fast_t,
+            loop_seconds=slow_t,
+            same_indices=float(same),
+        )
+    ]
+
+
+def minhash_rates() -> list[dict[str, Any]]:
+    """Recall and false positive rate of the banding itself, before exact verification.
+
+    Every pair is two sets of 300 hashes that share exactly `shared` of them, so its Jaccard
+    similarity is known by construction.
+    """
+    sol = reference("dat_minhash")
+    g = np.random.default_rng(0)
+    threshold, num_perm, size, trials = 0.8, 128, 300, 400
+    a, b = sol.make_params(num_perm, 0)
+    bands, rows = sol.choose_bands(threshold, num_perm)
+
+    def rate(jaccard: float) -> tuple[float, float]:
+        shared = round(2 * size * jaccard / (1 + jaccard))
+        hits = 0
+        for _ in range(trials):
+            pool = g.integers(0, sol.MERSENNE_P, size=2 * size - shared, dtype=np.uint64)
+            x, y = pool[:size], pool[size - shared :]
+            sigs = np.stack([sol.minhash(x, a, b), sol.minhash(y, a, b)])
+            hits += bool(sol.candidate_pairs(sigs, bands, rows))
+        return hits / trials, shared / (2 * size - shared)
+
+    above = [rate(j) for j in (0.85, 0.9, 0.95)]
+    below = [rate(j) for j in (0.5, 0.6, 0.7)]
+    text = ", ".join(f"{r:.3f} at {j:.2f}" for r, j in above)
+    text_fp = ", ".join(f"{r:.3f} at {j:.2f}" for r, j in below)
+    return [
+        row(
+            "dat_minhash",
+            f"LSH candidates at Jaccard threshold {threshold} ({bands} bands of {rows}), "
+            f"{trials} pairs per point",
+            f"recall {text}; false positive rate {text_fp}; exact verification then drops "
+            "every false positive",
+            **{f"recall_at_{j:.3f}": r for r, j in above},
+            **{f"false_positive_rate_at_{j:.3f}": r for r, j in below},
+        )
+    ]
+
+
+SUITE: list[Callable[[], list[dict[str, Any]]]] = [
+    online_softmax,
+    ce_memory,
+    fp8,
+    logsumexp,
+    topk,
+    minhash_rates,
+]
 
 
 def main() -> int:

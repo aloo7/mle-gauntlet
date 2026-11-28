@@ -21,8 +21,8 @@ hard = "Exact Jaccard cut-offs, cross-fitted target encoding and rank AUC with t
 bug = "in_sample_categories"
 
 [dat_minhash]
-hard = "Calibrated LSH recall and false-positive rate, exact hashing arithmetic and a verified threshold"
-bug = "TODO"
+hard = "Exact modular hashing beyond uint64, banding that mixes nothing up, and a pipeline that never compares all pairs"
+bug = "overflow_uint64"
 
 [evl_calibration]
 hard = "Bin edges, tie groups and a temperature fit that must reach the true optimum or the stated bound"
@@ -69,8 +69,8 @@ hard = "Tiled attention with a running maximum, masks and constant memory, equal
 bug = "denominator_not_rescaled"
 
 [knl_topk_throughput]
-hard = "Exact ties and NaN order for batched top-k while beating a full sort by a stated factor"
-bug = "TODO"
+hard = "Exact ties, NaN and exclusions for blocked top-k inside a memory budget and a speed floor"
+bug = "argpartition_ties"
 
 [knl_triton_softmax]
 hard = "One fused Triton kernel for any width, stride and output view (GPU task, checked on the CPU interpreter)"
