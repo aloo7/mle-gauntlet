@@ -1,0 +1,9 @@
+id = "rev_hidden_requirement"
+title = "Shuffled batch sampler"
+camp = "mlops"
+topic = "Review exercise"
+difficulty = "medium"
+expert_minutes = 20
+requires_gpu = false
+numeric = true
+exports = ["batches"]

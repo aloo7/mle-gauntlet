@@ -39,6 +39,7 @@ class CheckResult:
     status: str
     message: str
     seconds: float
+    headroom: float = 0.0
 
     @property
     def passed(self) -> bool:

@@ -27,7 +27,7 @@ from typing import Any
 import numpy as np
 import torch
 
-from gauntlet import guard
+from gauntlet import assertions, guard
 from gauntlet.checks import Check
 
 
@@ -72,6 +72,7 @@ def run_check(
     reset_state(seed)
     signal.signal(signal.SIGALRM, _on_alarm)
     t0 = time.perf_counter()
+    assertions.headroom[0] = 0.0
     status, message = "pass", ""
     sink = io.StringIO()
     try:
@@ -99,6 +100,7 @@ def run_check(
         "status": status,
         "message": message[:500],
         "seconds": time.perf_counter() - t0,
+        "headroom": assertions.headroom[0],
     }
 
 

@@ -16,6 +16,10 @@ from typing import Any
 import numpy as np
 import torch
 
+# Largest share of any allowed error used so far, per check. The audit reads it: a reference that
+# needs most of its own tolerance means the tolerance will reject other correct solutions.
+headroom = [0.0]
+
 
 def expect(cond: object, msg: str) -> None:
     """Fail with `msg` unless `cond` is exactly True (bool or numpy bool)."""
@@ -102,6 +106,9 @@ def close(
     fin = ~inf & ~np.isnan(d64)
     err = np.abs(a64[fin] - d64[fin])
     bound = atol + rtol * np.abs(d64[fin])
+    used = err[bound > 0] / bound[bound > 0]
+    if used.size:
+        headroom[0] = max(headroom[0], float(used.max()))
     bad = err > bound
     if bad.any():
         i = int(np.argmax(err - bound))

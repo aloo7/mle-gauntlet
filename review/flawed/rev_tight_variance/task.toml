@@ -1,0 +1,9 @@
+id = "rev_tight_variance"
+title = "Population variance"
+camp = "data"
+topic = "Review exercise"
+difficulty = "medium"
+expert_minutes = 20
+requires_gpu = false
+numeric = true
+exports = ["variance"]

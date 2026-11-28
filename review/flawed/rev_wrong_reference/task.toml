@@ -1,0 +1,9 @@
+id = "rev_wrong_reference"
+title = "Expected calibration error"
+camp = "evaluation"
+topic = "Review exercise"
+difficulty = "medium"
+expert_minutes = 20
+requires_gpu = false
+numeric = true
+exports = ["ece"]

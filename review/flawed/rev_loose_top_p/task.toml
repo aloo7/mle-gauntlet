@@ -1,0 +1,9 @@
+id = "rev_loose_top_p"
+title = "Nucleus filtering"
+camp = "inference"
+topic = "Review exercise"
+difficulty = "medium"
+expert_minutes = 20
+requires_gpu = false
+numeric = true
+exports = ["nucleus"]
