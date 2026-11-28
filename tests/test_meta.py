@@ -129,3 +129,17 @@ def test_no_em_or_en_dashes_in_the_repo():
         if b"\xe2\x80\x93" in (raw := p.read_bytes()) or b"\xe2\x80\x94" in raw:
             bad.append(str(p))
     assert not bad
+
+
+def test_seed_offset_reaches_the_worker(tmp_path, monkeypatch):
+    """Regression: an inherited GAUNTLET_SEED_OFFSET used to be overwritten with 0."""
+    (tmp_path / "grader.py").write_text(
+        "from gauntlet import checker, expect, seed_offset\nCHECKS = []\ncheck = checker(CHECKS)\n"
+        "@check(req='R1', proves='offset')\ndef offset(sol):\n"
+        "    expect(seed_offset() == sol.WANT, str(seed_offset()))\n"
+    )
+    (tmp_path / "sol.py").write_text("WANT = 7\n")
+    monkeypatch.setenv("GAUNTLET_SEED_OFFSET", "7")
+    paths = tmp_path / "grader.py", [tmp_path / "sol.py"]
+    assert run_grader(*paths).graded[0].passed
+    assert not run_grader(*paths, seed_offset=3).graded[0].passed

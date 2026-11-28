@@ -1,0 +1,142 @@
+"""Fill the generated blocks of README.md from results/*.json.
+
+Usage: python scripts/render_docs.py          rewrite the blocks
+       python scripts/render_docs.py --check  fail if a block is out of date (run by CI)
+
+A block is everything between `<!-- begin:NAME -->` and `<!-- end:NAME -->`. Nobody types a number
+inside one. The text columns of the task table come from scripts/task_notes.toml.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+import tomllib
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from gauntlet.report import mutant_header
+from gauntlet.spec import discover, repo_root
+
+ROOT = repo_root()
+
+
+def load(name: str) -> Any:
+    return json.loads((ROOT / "results" / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def validate_block() -> str:
+    text = (ROOT / "results" / "validate.txt").read_text(encoding="utf-8").rstrip()
+    return f"```\n$ python -m gauntlet validate\n{text}\n```"
+
+
+def task_table() -> str:
+    notes = tomllib.loads((ROOT / "scripts" / "task_notes.toml").read_text(encoding="utf-8"))
+    val = {t["id"]: t for t in load("validate")["tasks"]}
+    diff = load("difficulty")
+    heads = [cfg.split()[0] for cfg in diff]
+    out = [
+        "| task | camp | what makes it hard | a bug the grader catches | mutants killed | "
+        + " | ".join(f"{h} pass@1" for h in heads)
+        + " |",
+        "|---|---|---|---|---|" + "---|" * len(heads),
+    ]
+    for t in discover():
+        n = notes[t.id]
+        bug, _ = mutant_header(t.path / "mutants" / f"{n['bug']}.py")
+        v = val[t.id]
+        killed = "GPU or Linux only" if v["skipped"] else f"{v['killed']}/{v['mutants']}"
+        rates = []
+        for d in diff.values():
+            row = d["tasks"].get(t.id)
+            rates.append(f"{row['passes']}/{row['attempts']}" if row else "not run")
+        out.append(
+            f"| [{t.id}](tasks/{t.id}/TASK.md) | {t.camp} | {n['hard']} | {bug.rstrip('.')} "
+            f"| {killed} | " + " | ".join(rates) + " |"
+        )
+    return "\n".join(out)
+
+
+def headline() -> str:
+    v, review = load("validate"), load("review_audit")["tasks"]
+    flagged = sum(any(f["severity"] == "error" for f in fs) for fs in review.values())
+    auto = load("automutate")
+    graded = sum(x["graded"] for x in auto.values())
+    killed = sum(x["killed"] for x in auto.values())
+    tot = v["totals"]
+    rows = [
+        ("Tasks", f"{tot['tasks']} in 7 camps", "`python -m gauntlet list`"),
+        (
+            "Planted mutants killed",
+            f"{tot['killed']} of {tot['mutants']}",
+            "`python -m gauntlet validate`",
+        ),
+        (
+            "Planted mutants that pass the obvious check",
+            f"{tot['mutants_passing_obvious_check']} of {tot['mutants']}",
+            "`python -m gauntlet validate --write`",
+        ),
+        (
+            "Correct alternate solutions accepted",
+            f"{tot['alternates']} of {tot['alternates']}",
+            "`python -m gauntlet validate`",
+        ),
+        (
+            "Automatic one-token mutants killed",
+            f"{killed} of {graded}, survivors read one by one in results/automutate_triage.json",
+            "`python -m gauntlet automutate`",
+        ),
+        (
+            "Flawed review tasks flagged by the audit",
+            f"{flagged} of {len(review)}",
+            "`python -m gauntlet audit --root review`",
+        ),
+    ]
+    for cfg, d in load("difficulty").items():
+        rows.append(
+            (
+                f"{cfg}: attempts passed",
+                f"{d['passes']} of {d['attempts']} (mean pass@1 {d['mean_pass_at_1']:.2f}; tasks: "
+                f"{d['tasks_easy']} easy, {d['tasks_mixed']} mixed, {d['tasks_hard']} hard)",
+                "`python scripts/difficulty.py`",
+            )
+        )
+    for p in load("performance")["measurements"]:
+        rows.append((p["what"], p["result"], "`python scripts/performance.py`"))
+    return "| result | value | command |\n|---|---|---|\n" + "\n".join(
+        f"| {a} | {b} | {c} |" for a, b, c in rows
+    )
+
+
+BLOCKS: dict[str, Callable[[], str]] = {
+    "validate": validate_block,
+    "tasks": task_table,
+    "headline": headline,
+}
+
+
+def render(text: str) -> str:
+    for name, fn in BLOCKS.items():
+        pat = re.compile(rf"(<!-- begin:{name} -->\n).*?(<!-- end:{name} -->)", re.S)
+        if pat.search(text):
+            body = fn()
+            text = pat.sub(lambda m, body=body: f"{m[1]}{body}\n{m[2]}", text)
+    return text
+
+
+def main() -> int:
+    path = ROOT / "README.md"
+    old = path.read_text(encoding="utf-8")
+    new = render(old)
+    if "--check" in sys.argv:
+        if old != new:
+            print("README.md is out of date: run python scripts/render_docs.py")
+        return int(old != new)
+    Path(path).write_text(new, encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

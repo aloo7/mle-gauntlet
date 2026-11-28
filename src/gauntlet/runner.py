@@ -100,27 +100,32 @@ def run_grader(
     grader: Path,
     solutions: list[Path],
     *,
-    seed_offset: int = 0,
+    seed_offset: int | None = None,
     reseed: int | None = None,
     timeout_s: float = 240.0,
     fail_fast: bool = False,
     extra_env: dict[str, str] | None = None,
 ) -> GradeRun:
-    """Grade `solutions` in one fresh process. A dead worker fails every solution in the job."""
+    """Grade `solutions` in one fresh process. A dead worker fails every solution in the job.
+
+    With `seed_offset=None` the worker inherits GAUNTLET_SEED_OFFSET from the environment.
+    """
+    if seed_offset is not None:
+        extra_env = {"GAUNTLET_SEED_OFFSET": str(seed_offset), **(extra_env or {})}
     with tempfile.TemporaryDirectory(prefix="gauntlet-") as tmp:
         job, out = Path(tmp) / "job.json", Path(tmp) / "out.json"
         job.write_text(
             json.dumps(
                 {
-                    "grader": str(grader),
-                    "solutions": [str(p) for p in solutions],
+                    "grader": str(grader.resolve()),
+                    "solutions": [str(p.resolve()) for p in solutions],
                     "reseed": reseed,
                     "fail_fast": fail_fast,
                 }
             ),
             encoding="utf-8",
         )
-        env = {**os.environ, **THREAD_ENV, "GAUNTLET_SEED_OFFSET": str(seed_offset)}
+        env = {**os.environ, **THREAD_ENV}
         env.update(extra_env or {})
         proc = subprocess.Popen(
             [sys.executable, "-m", "gauntlet.worker", str(job), str(out)],
