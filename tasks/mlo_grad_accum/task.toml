@@ -1,0 +1,9 @@
+id = "mlo_grad_accum"
+title = "one exact optimizer step from uneven micro-batches"
+camp = "mlops"
+topic = "Training infrastructure"
+difficulty = "hard"
+expert_minutes = 60
+requires_gpu = false
+numeric = true
+exports = ["train_step"]

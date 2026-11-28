@@ -19,3 +19,6 @@ Dated, in order, written while it happened. CASE_STUDIES.md only uses entries fr
 * Claude Opus 5.5 at high effort passed the first version of this task in one attempt, so it was too easy. The new version asks for 0.75 ulp and for real digits under cancellation, with a speed floor that excludes decimal loops.
 * The mutant that takes the log of the pair `1 + t` survived twice. My first guess, that it loses tails below 1e-32, was wrong: a pair stores `1 + 1e-80` exactly. Measuring 5,800 gaps showed the real defect, 0.98 ulp at a gap of 36.75, where the Newton step cancels. A grid of 120 gaps around it now kills the mutant.
 * The first speed floor (400 times naive) failed the alternate at 425 times on a loaded machine. The floor is now 1000 times; the decimal loop measured 7820 times.
+
+## mlo_grad_accum: a hole found by reading spec against grader
+* R6 says every stale `.grad` of the model is dropped. In the grader the optimizer always owned every trainable parameter, so plain `optimizer.zero_grad()` passed. New check with an optimizer over a subset, new mutant `optimizer_zero_grad`.
