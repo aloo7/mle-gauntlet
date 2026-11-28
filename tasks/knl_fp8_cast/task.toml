@@ -1,0 +1,14 @@
+id = "knl_fp8_cast"
+title = "Bit exact float32 to FP8 E4M3 and bfloat16 casts in NumPy"
+camp = "kernel"
+topic = "Low precision number formats"
+difficulty = "frontier"
+expert_minutes = 75
+requires_gpu = false
+numeric = true
+exports = [
+  "float32_to_fp8_e4m3",
+  "fp8_e4m3_to_float32",
+  "float32_to_bfloat16_bits",
+  "bfloat16_bits_to_float32",
+]

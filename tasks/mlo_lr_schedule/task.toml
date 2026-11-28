@@ -1,0 +1,9 @@
+id = "mlo_lr_schedule"
+title = "warmup plus cosine schedule as a function and a resumable scheduler"
+camp = "mlops"
+topic = "Training infrastructure"
+difficulty = "medium"
+expert_minutes = 30
+requires_gpu = false
+numeric = true
+exports = ["lr_at", "WarmupCosine"]

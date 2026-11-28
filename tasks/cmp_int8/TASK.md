@@ -1,0 +1,26 @@
+# cmp_int8: per-channel symmetric int8 linear layer with integer-only inference
+
+Camp: compression. Difficulty: hard. Estimated expert time: 75 minutes.
+
+Write `solution.py` using NumPy only. The starter is a working-looking version with several bugs. You are building the arithmetic of an int8 `Linear` layer the way an integer inference engine does it: int8 codes in, int8 codes out, an int32 accumulator, and no floating point between the accumulator and the output.
+
+```python
+def quantize_weight(w: np.ndarray, axis: int) -> tuple[np.ndarray, np.ndarray]
+def quantize_activation(x: np.ndarray, scale: float | None = None) -> tuple[np.ndarray, float]
+def fixed_point_multiplier(m: float) -> tuple[int, int]
+def qlinear_forward(xq, x_scale, wq, w_scales, bias, y_scale) -> np.ndarray
+```
+
+`w` and `x` are float32 or float64 arrays with finite entries. All arithmetic on them is done in float64. `rint` below means round half to even (`np.rint`).
+
+## Requirements
+
+* **R1 (weights).** `w` has at least 2 dimensions and `axis` is an int, negative allowed. A channel is the set of entries with one index along `axis`. For each channel, `amax = max |w|` over the channel and `scale = amax / 127.0` (float64 division). The codes are `clip(rint(w / scale), -127, 127)` as `int8`. The range is symmetric: `-128` is never produced. `quantize_weight` returns `(codes, scales)`: `codes` has the shape of `w`, and `scales` is a float64 array of shape `(w.shape[axis],)` that is bit for bit the `scale` above. Any axis of an n-dimensional array works, not only axis 0 of a matrix. The input is never modified. The graded inputs never put `w / scale` within `1e-9` of a half-integer unless it is exactly a half-integer.
+* **R2 (zero and tiny channels).** A channel whose `amax` is exactly 0 gets `scale = 1.0` and all-zero codes. Every other channel, however small (down to `1e-300`), gets `scale = amax / 127.0` like any other. No floating point warning may be raised for any input: the grader runs everything under `np.errstate(all="raise")` with `under="ignore"`.
+* **R3 (activations).** `quantize_activation(x, scale)` quantises per tensor, for any shape. With a given `scale` (a float, positive and finite, otherwise `ValueError`) the codes are `clip(rint(x / scale), -127, 127)` as `int8`, saturating at `+-127`, and the returned scale is that `scale` as a Python `float`. With `scale=None` the scale is chosen from the data, `amax / 127.0` over the whole tensor, or `1.0` when every entry is zero (or `x` is empty), and returned as a Python `float`.
+* **R4 (fixed-point multiplier).** `fixed_point_multiplier(m)` for a float `m` in `[2**-24, 2**7)` returns Python ints `(mult, shift)` with `mult` in `[2**30, 2**31)` and `m ~ mult / 2**shift`. Take `mant, e = math.frexp(m)` (so `m = mant * 2**e`, `0.5 <= mant < 1`), `mult = rint(mant * 2**31)`, and `shift = 31 - e`. If the rounding produces `mult == 2**31`, use `mult = 2**30` and `e + 1` in the shift formula instead. Any `m` outside the range (or NaN, or infinite) raises `ValueError`.
+* **R5 (accumulator and bias).** `qlinear_forward(xq, x_scale, wq, w_scales, bias, y_scale)` takes `xq` of shape `(N, K)` and `wq` of shape `(M, K)`, both `int8` (output channel `j` is row `j` of `wq`), a Python float `x_scale`, a float64 array `w_scales` of shape `(M,)`, a float array `bias` of shape `(M,)` or `None`, and a Python float `y_scale`. `K` never exceeds 65536. The dot product `xq @ wq.T` is accumulated exactly in an int32 accumulator, so it must not wrap or lose precision (int8 times int8 overflows int8 and int16, and float32 stops being exact above `2**24`). A bias is added in the accumulator's units: `bq_j = clip(rint(bias_j / (x_scale * w_scales_j)), -2**31, 2**31 - 1)`, the product and the quotient in float64. The accumulator is `acc = dot + bq`, and it saturates to `[-2**31, 2**31 - 1]` rather than wrapping.
+* **R6 (requantisation).** For each channel, `m_j = (x_scale * w_scales_j) / y_scale` in float64, and `(mult_j, shift_j) = fixed_point_multiplier(m_j)`. The output before saturation is `r = sign(v) * ((abs(v) + 2**(shift - 1)) >> shift)` with `v = acc * mult_j` computed in 64-bit integers (the product overflows int32, so use int64), that is round half away from zero, not half to even and not half up. No floating point is allowed in this step: a float requantisation with the real `m_j` gives different integers for some accumulators, and the grader finds them.
+* **R7 (saturation).** The result is `clip(r, -127, 127)` as `int8`, symmetric, never wrapped and never `-128`. The result has dtype `int8` and shape `(N, M)` (`N` may be 0).
+* **R8 (validation and purity).** `xq` or `wq` that is not an `int8` `np.ndarray` raises `TypeError`. These raise `ValueError`: `xq` or `wq` not 2-D, mismatched `K`, `w_scales` or `bias` with the wrong shape, a non-positive or non-finite `x_scale`, `y_scale` or entry of `w_scales`, and any `m_j` outside `[2**-24, 2**7)`. No input array is modified.
+* **R9 (scales).** Where nothing saturates, `result * y_scale` approximates the float computation `(xq * x_scale) @ (wq * w_scales[:, None]).T + bias`: for every entry the difference is at most `0.5 * y_scale + 0.5 * x_scale * w_scales_j + 1e-6 * y_scale`.

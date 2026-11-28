@@ -1,0 +1,9 @@
+id = "knl_online_softmax"
+title = "FlashAttention-style tiled attention in NumPy"
+camp = "kernel"
+topic = "Fused attention kernels"
+difficulty = "frontier"
+expert_minutes = 90
+requires_gpu = false
+numeric = true
+exports = ["tiled_attention"]

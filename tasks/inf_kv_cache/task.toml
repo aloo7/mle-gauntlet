@@ -1,0 +1,9 @@
+id = "inf_kv_cache"
+title = "KV cache for attention: left padding, rotary offsets, windows and rollback"
+camp = "inference"
+topic = "LLM inference"
+difficulty = "frontier"
+expert_minutes = 120
+requires_gpu = false
+numeric = true
+exports = ["CachedAttention"]

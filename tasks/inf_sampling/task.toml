@@ -1,0 +1,9 @@
+id = "inf_sampling"
+title = "Sampling filters and inverse-CDF sampling with exact tie rules"
+camp = "inference"
+topic = "LLM inference"
+difficulty = "hard"
+expert_minutes = 60
+requires_gpu = false
+numeric = true
+exports = ["filtered_probs", "sample"]

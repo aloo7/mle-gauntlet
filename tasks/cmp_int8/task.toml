@@ -1,0 +1,9 @@
+id = "cmp_int8"
+title = "per-channel symmetric int8 linear layer with integer-only inference"
+camp = "compression"
+topic = "Quantisation"
+difficulty = "hard"
+expert_minutes = 75
+requires_gpu = false
+numeric = true
+exports = ["quantize_weight", "quantize_activation", "fixed_point_multiplier", "qlinear_forward"]
