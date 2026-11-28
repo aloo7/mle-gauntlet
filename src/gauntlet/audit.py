@@ -302,7 +302,7 @@ def audit_text(findings: dict[str, list[Finding]]) -> str:
     for t, fs in findings.items():
         errors = [f for f in fs if f.severity == "error"]
         rows.append(f"{t:<30}{'FLAWED' if errors else 'clean'}")
-        rows.extend(f"    {f.severity:<8}{f.detector:<24}{f.evidence}" for f in fs)
+        rows.extend(f"    {f.severity:<8}{f.detector:<26}{f.evidence}" for f in fs)
     bad = sum(any(f.severity == "error" for f in fs) for fs in findings.values())
     rows.append(f"{bad} of {len(findings)} tasks flagged with at least one error")
     return "\n".join(rows)

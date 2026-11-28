@@ -1,0 +1,186 @@
+{
+ "seeds": 10,
+ "repeats": 5,
+ "tasks": {
+  "rev_flaky_reservoir": {
+   "errors": 5,
+   "warnings": 0,
+   "detectors": [
+    "dead-check",
+    "flaky-check",
+    "reference-fails",
+    "unseeded-randomness"
+   ],
+   "findings": [
+    {
+     "task": "rev_flaky_reservoir",
+     "detector": "unseeded-randomness",
+     "severity": "error",
+     "evidence": "line 20: np.random.default_rng() without a seed"
+    },
+    {
+     "task": "rev_flaky_reservoir",
+     "detector": "reference-fails",
+     "severity": "error",
+     "evidence": "reference fails (last_item_rate: rate 0.345)"
+    },
+    {
+     "task": "rev_flaky_reservoir",
+     "detector": "dead-check",
+     "severity": "error",
+     "evidence": "dead check right_size (fails no mutant and not the starter)"
+    },
+    {
+     "task": "rev_flaky_reservoir",
+     "detector": "flaky-check",
+     "severity": "error",
+     "evidence": "last_item_rate on reference: pass, pass, pass, pass, fail in 5 runs"
+    },
+    {
+     "task": "rev_flaky_reservoir",
+     "detector": "flaky-check",
+     "severity": "error",
+     "evidence": "last_item_rate on off_by_one: fail, fail, pass, pass, fail in 5 runs"
+    }
+   ]
+  },
+  "rev_hidden_requirement": {
+   "errors": 4,
+   "warnings": 0,
+   "detectors": [
+    "correct-solution-fails",
+    "seed-sweep",
+    "spec-mismatch"
+   ],
+   "findings": [
+    {
+     "task": "rev_hidden_requirement",
+     "detector": "spec-mismatch",
+     "severity": "error",
+     "evidence": "the grader uses `drop_last` (line 30) and TASK.md never mentions it"
+    },
+    {
+     "task": "rev_hidden_requirement",
+     "detector": "spec-mismatch",
+     "severity": "error",
+     "evidence": "the grader requires ValueError (line 36) and TASK.md never mentions it"
+    },
+    {
+     "task": "rev_hidden_requirement",
+     "detector": "correct-solution-fails",
+     "severity": "error",
+     "evidence": "alternate stdlib_random fails (drops_the_last_batch: TypeError: batches() got an unexpected keyword argument 'drop_last')"
+    },
+    {
+     "task": "rev_hidden_requirement",
+     "detector": "seed-sweep",
+     "severity": "error",
+     "evidence": "stdlib_random: drops_the_last_batch fails for seed offsets 1, 2, 3, 4, 5, 6, 7, 8, 9 of 1 to 9"
+    }
+   ]
+  },
+  "rev_loose_top_p": {
+   "errors": 4,
+   "warnings": 0,
+   "detectors": [
+    "dead-check",
+    "surviving-mutant"
+   ],
+   "findings": [
+    {
+     "task": "rev_loose_top_p",
+     "detector": "surviving-mutant",
+     "severity": "error",
+     "evidence": "mutant drops_crossing_token survives"
+    },
+    {
+     "task": "rev_loose_top_p",
+     "detector": "surviving-mutant",
+     "severity": "error",
+     "evidence": "mutant keeps_everything survives"
+    },
+    {
+     "task": "rev_loose_top_p",
+     "detector": "surviving-mutant",
+     "severity": "error",
+     "evidence": "mutant threshold_not_cumulative survives"
+    },
+    {
+     "task": "rev_loose_top_p",
+     "detector": "dead-check",
+     "severity": "error",
+     "evidence": "dead check keeps_the_best_token (fails no mutant and not the starter)"
+    }
+   ]
+  },
+  "rev_tight_variance": {
+   "errors": 6,
+   "warnings": 0,
+   "detectors": [
+    "correct-solution-fails",
+    "dead-check",
+    "seed-sweep",
+    "tolerance-below-precision"
+   ],
+   "findings": [
+    {
+     "task": "rev_tight_variance",
+     "detector": "tolerance-below-precision",
+     "severity": "error",
+     "evidence": "line 15: rtol 1e-16 is within a few ulp of float64"
+    },
+    {
+     "task": "rev_tight_variance",
+     "detector": "correct-solution-fails",
+     "severity": "error",
+     "evidence": "alternate fsum fails (matches_numpy: value: 1 of 1 entries out of tolerance, worst: got np.float64(3.4186547008109933), expected np.float64(3.4186547008109924), error 8.882e-16 > 3.419e-16)"
+    },
+    {
+     "task": "rev_tight_variance",
+     "detector": "correct-solution-fails",
+     "severity": "error",
+     "evidence": "alternate welford fails (matches_numpy: value: 1 of 1 entries out of tolerance, worst: got np.float64(3.6954592691204913), expected np.float64(3.695459269120491), error 4.441e-16 > 3.695e-16)"
+    },
+    {
+     "task": "rev_tight_variance",
+     "detector": "dead-check",
+     "severity": "error",
+     "evidence": "dead check one_sample (fails no mutant and not the starter)"
+    },
+    {
+     "task": "rev_tight_variance",
+     "detector": "seed-sweep",
+     "severity": "error",
+     "evidence": "fsum: matches_numpy fails for seed offsets 1, 2, 3, 5, 6, 7, 8, 9 of 1 to 9"
+    },
+    {
+     "task": "rev_tight_variance",
+     "detector": "seed-sweep",
+     "severity": "error",
+     "evidence": "welford: matches_numpy fails for seed offsets 1, 2, 3, 4, 5, 6, 7, 8, 9 of 1 to 9"
+    }
+   ]
+  },
+  "rev_wrong_reference": {
+   "errors": 2,
+   "warnings": 0,
+   "detectors": [
+    "seed-sweep"
+   ],
+   "findings": [
+    {
+     "task": "rev_wrong_reference",
+     "detector": "seed-sweep",
+     "severity": "error",
+     "evidence": "reference: five_bins fails for seed offsets 1, 5, 6, 9 of 1 to 9"
+    },
+    {
+     "task": "rev_wrong_reference",
+     "detector": "seed-sweep",
+     "severity": "error",
+     "evidence": "reference: random_data fails for seed offsets 9 of 1 to 9"
+    }
+   ]
+  }
+ }
+}

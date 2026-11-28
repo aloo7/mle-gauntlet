@@ -1,0 +1,47 @@
+{
+ "wrong_reference": {
+  "conf": [
+   0.3,
+   0.35
+  ],
+  "correct": [
+   1,
+   0
+  ],
+  "reference_returns": 0.17500000000000004,
+  "spec_value": 0.5249999999999999
+ },
+ "loose_top_p": {
+  "probs": [
+   0.5,
+   0.3,
+   0.2
+  ],
+  "top_p": 0.7,
+  "spec_value": [
+   0.625,
+   0.37499999999999994,
+   0.0
+  ],
+  "surviving_mutant_returns": [
+   1.0,
+   0.0,
+   0.0
+  ]
+ },
+ "tight_variance": {
+  "correct_solution": "welford",
+  "arrays": 1000,
+  "share_rejected_at_1e-16": 0.816,
+  "largest_relative_error": 1.6045725877897635e-15
+ },
+ "flaky_reservoir": {
+  "false_alarm_rate_on_a_correct_solution": 0.21764133907019412,
+  "off_by_one_true_rate": 0.3333333333333333,
+  "off_by_one_accept_rate": 0.5426992324302403,
+  "trial_sd_at_200": 0.0324037034920393,
+  "trial_sd_at_40000": 0.00229128784747792,
+  "window_0.012_in_sd_at_40000": 5.237229365663818,
+  "off_by_one_sd_outside_that_window": 9.050966799187805
+ }
+}
