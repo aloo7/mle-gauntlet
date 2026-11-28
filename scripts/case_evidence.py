@@ -1,0 +1,89 @@
+"""Reproduce the measurable part of each story in CASE_STUDIES.md.
+
+Usage: python scripts/case_evidence.py     (needs the full git history)
+Writes results/case_evidence.json.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import math
+import subprocess
+import tempfile
+from decimal import Decimal, localcontext
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from gauntlet.automutate import survivors
+from gauntlet.report import write_json
+from gauntlet.spec import discover, repo_root
+
+ROOT = repo_root()
+FIRST_COMMIT = "93b76ea"  # knl_logsumexp as first written
+
+
+def load(path: Path) -> Any:
+    spec = importlib.util.spec_from_file_location(path.stem, path)
+    assert spec is not None
+    assert spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def automatic_mutants() -> dict[str, Any]:
+    """One-token edits that survive the first version of knl_logsumexp, and the version at HEAD."""
+    with tempfile.TemporaryDirectory() as tmp:
+        tar = subprocess.run(
+            ["git", "-C", str(ROOT), "archive", FIRST_COMMIT, "tasks/knl_logsumexp"],
+            check=True,
+            capture_output=True,
+        ).stdout
+        subprocess.run(["tar", "-x", "-C", tmp], input=tar, check=True)
+        old = discover(Path(tmp) / "tasks", ["knl_logsumexp"])[0]
+        n0, left0 = survivors(old, 60)
+    n1, left1 = survivors(discover(None, ["knl_logsumexp"])[0], 60)
+    return {
+        "first_version": {"edits": n0, "survivors": len(left0)},
+        "now": {"edits": n1, "survivors": len(left1)},
+    }
+
+
+def decimal_truth() -> dict[str, str]:
+    """log(1 + exp(-700)) at 60 digits: the first oracle against the repaired one."""
+    with localcontext() as ctx:
+        ctx.prec = 60
+        tail = Decimal(-700).exp()
+        s = 1 + tail
+        wrong = s - 1
+        return {"tail_read_back_from_1_plus_tail": str(wrong), "tail": f"{tail:.4E}"}
+
+
+def knife_edge() -> dict[str, Any]:
+    """Two correct solutions on the first version of the min_p check, then on the repaired one."""
+    task = ROOT / "tasks" / "inf_sampling"
+    ref = load(task / "reference.py")
+    low = load(task / "alternates" / "exp_one_ulp_low.py")
+    x = np.array([[math.log(0.5), math.log(0.25), math.log(0.25)]])
+    out = {}
+    for min_p in (0.5, 0.49):
+        kept = [int((m.filtered_probs(x, min_p=min_p)[0] > 0).sum()) for m in (ref, low)]
+        out[str(min_p)] = {"tokens_kept_by_reference": kept[0], "by_exp_one_ulp_low": kept[1]}
+    return out
+
+
+def main() -> None:
+    data = {
+        "automatic_mutants": automatic_mutants(),
+        "decimal_truth": decimal_truth(),
+        "knife_edge": knife_edge(),
+    }
+    write_json(ROOT / "results" / "case_evidence.json", data)
+    for name, v in data.items():
+        print(f"{name}: {v}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,47 @@
+# Case studies: what the harness caught in this repository's own work
+
+Every story here happened while this repository was being built and was written down at the time in `notes/build_log.md`. Numbers come from `results/case_evidence.json`, written by `python scripts/case_evidence.py`, unless another command is named.
+
+## 1. "8/8 mutants killed" while the reference was failing
+
+**What happened.** The first run of the first task printed a perfect mutation score. The same row said the reference failed. Both were true: every solution was being failed as tampering. `torch` replaces `torch.manual_seed` with a wrapper the first time it is called, and the tamper guard, which compares functions before and after the solution runs, read that as a patched library.
+
+**Why it matters.** A grader that fails everything has a 100 percent kill rate. The score looked like proof and proved nothing.
+
+**Fix.** The worker warms `torch` up before it takes the snapshot, and a kill now needs a named check that failed on behaviour. A tamper verdict or a load error never counts as a kill (`TaskReport.killed` in `src/gauntlet/runner.py`). Validation also demands that the reference and every alternate pass, so the two halves of the claim are tested together.
+
+## 2. The ground truth was wrong, and a correct stranger found it
+
+**What happened.** The `knl_logsumexp` grader computed its truth with 60-digit decimals. For a gap of 700 it formed `1 + exp(-700)` and then subtracted the 1 again. At 60 digits that difference is 0, while the true tail is about 9.86e-305. The grader therefore expected exactly 0 and failed a correct answer.
+
+**What caught it.** Not a mutant. All mutants were wrong anyway. The alternate solution, a correct implementation written a different way, failed the check.
+
+**Fix.** The tail is summed without the dominant term, which is the idea the task itself teaches. Every task must now ship at least one alternate that passes.
+
+Reproduce: `python scripts/case_evidence.py`, key `decimal_truth`.
+
+## 3. All hand-written mutants were dead, and 14 of 60 automatic ones were alive
+
+**What happened.** `knl_logsumexp` killed every planted mutant, so by the usual standard its grader was done. `gauntlet automutate` then edited the reference one token at a time. On the first committed version 14 of 60 edits survived. Reading them one by one gave three real holes (a one-element input returned unchanged by a guard meant for empty input, a default axis that no check used on 3-D data, a lone infinite slice), one rule the spec never stated, and redundant code in the reference.
+
+**Fix.** A new check, two new assertions, one clarified requirement and a shorter reference. At HEAD 0 of 45 edits survive. The same sweep is run on every task, and each survivor that remains is explained in `results/automutate_triage.json`.
+
+Reproduce: `python scripts/case_evidence.py`, key `automatic_mutants`. It checks the first version out of git history and sweeps both.
+
+## 4. A check that every gate accepted and another CPU might have failed
+
+**What happened.** A check in `inf_sampling` used `min_p = 0.5` on probabilities 0.5, 0.25 and 0.25 built through `log` and `exp`. Whether the second token stays depends on the last bit of `exp`. The reference passed on every seed, and so did the alternate.
+
+**What caught it.** A review question: which comparisons sit on a knife edge? A copy of the reference whose `exp` rounds one unit in the last place low keeps 1 token where the reference keeps 3. With the threshold moved to 0.49 both keep 3.
+
+**Fix.** Thresholds moved off the edge, and the one-ulp copy stays in the task as an alternate that must pass. The equality rule is still tested where the comparison is exact.
+
+Reproduce: `python scripts/case_evidence.py`, key `knife_edge`.
+
+## 5. The seed sweep that swept nothing
+
+**What happened.** The builder guide told every builder to export `GAUNTLET_SEED_OFFSET` from 1 to 19 and grade the reference each time. `run_grader` overwrote that variable with its own default of 0. Every "20 seeds passed" in the builder reports meant seed 0, twenty times.
+
+**What caught it.** A builder agent (Codex, batch F) that read the harness instead of trusting the PASS lines, and wrote it in its log. The audit command and the meta-tests passed the offset explicitly and were not affected.
+
+**Fix.** The worker inherits the variable, `test_seed_offset_reaches_the_worker` in `tests/test_meta.py` fails on the old code, and `python scripts/seed_sweep.py` now does the sweep for real over every reference and alternate (`results/seed_sweep.json`).

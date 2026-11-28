@@ -1,18 +1,19 @@
 # How I work
 
-This repository was built with coding agents, heavily, and I want that to be plain. What I own is the specification, the verification design and every decision about what counts as correct. The method is agent-first and verifier-first.
+This repository was built with coding agents, heavily, and I want that to be plain. I wrote the brief: what to build, the rules a grader must obey, the review format and the acceptance gates. Agents wrote most of the code and text, including the per-task specifications in `notes/SPECS.md`. What I own is the brief, the gates, and what gets published under my name. The method is agent-first and verifier-first.
 
 ## Who did what
 
 | part | done by |
 |---|---|
-| Harness (`src/gauntlet`), first task, review tasks, `AUTHORING.md` | Claude Opus 5.5 in Claude Code, working from my written specification |
+| Harness (`src/gauntlet`), first task, review tasks, `AUTHORING.md` | Claude Opus 5.5 in Claude Code, working from my written brief |
+| `notes/SPECS.md`, one paragraph per task | Claude Opus 5.5 from the brief |
 | Task batches A to D | Claude Sonnet 5.5 subagents in Claude Code, one per batch, from `notes/SPECS.md` |
 | Task batches E and F | Codex with gpt-6.2-sol, from the same specification |
 | Agent measurements | Claude Code and Codex in an isolated sandbox, see `results/DIFFICULTY.md` |
 | Final review | reviewer agents that had not seen the build, see `notes/FRESH_REVIEW.md` |
 
-The batch of each task is in `notes/SPECS.md`. Codex wrote some tasks that Codex was later measured on. The measured runs cannot read the repository, earlier sessions or saved memories, and `results/DIFFICULTY.md` reports both agents on every task so the two authorship groups can be compared.
+The batch of each task is in `notes/SPECS.md`. After the builders finished, Claude Opus 5.5 read every grader against its spec, ran the automatic mutants and repaired what they found. Codex wrote some tasks that Codex was later measured on. The measured runs cannot read the repository, earlier sessions or saved memories, and `results/DIFFICULTY.md` reports both agents on every task so the two authorship groups can be compared.
 
 ## The rules I hold agents to
 
@@ -28,4 +29,4 @@ The batch of each task is in `notes/SPECS.md`. Codex wrote some tasks that Codex
 
 ## What agents were good and bad at here
 
-They were fast at writing a first reference, a spec and plausible mutants. They were unreliable at noticing that their own ground truth was wrong, that a check could not fail, or that a spec left a rule unsaid. The harness exists because of that gap, and the build log shows it catching exactly those errors, including in work I had already accepted.
+They were fast at writing a first reference, a spec and plausible mutants. They were unreliable at noticing that their own ground truth was wrong, that a check could not fail, or that a spec left a rule unsaid. The harness exists because of that gap, and the build log shows it catching exactly those errors, including errors made by the agent that wrote the harness.
