@@ -13,9 +13,9 @@ def _tail(x, axis):
     m = np.max(x, axis=axis, keepdims=True, initial=-np.inf)
     finite = np.isfinite(m)
     base = np.where(finite, m, 0.0).astype(x.dtype)
-    # Where the maximum is not finite, the differences are never used, so leave -inf there.
+    # Slices without a finite maximum are fixed up by the callers, so their values do not matter.
     d = np.full(x.shape, -np.inf, dtype=x.dtype)
-    np.subtract(x, base, out=d, where=np.broadcast_to(finite, x.shape) & np.isfinite(x))
+    np.subtract(x, base, out=d, where=np.isfinite(x))
     with np.errstate(under="ignore"):
         e = np.exp(d)
     # Remove exactly one copy of the maximum per slice. Ties keep their other copies.
@@ -27,8 +27,6 @@ def _tail(x, axis):
     if flat.size:
         idx = np.argmax(flat, axis=-1)[..., None]
         np.put_along_axis(flat, idx, 0.0, axis=-1)
-    # Sort ascending so many tiny terms accumulate before they meet a large one.
-    flat.sort(axis=-1)
     t = flat.sum(axis=-1).reshape(m.shape)
     return m, t, finite
 
@@ -37,13 +35,11 @@ def _axes(axis, ndim):
     if axis is None:
         return tuple(range(ndim))
     ax = axis if isinstance(axis, tuple) else (axis,)
-    return tuple(sorted(a % ndim for a in ax))
+    return tuple(a % ndim for a in ax)
 
 
 def logsumexp(x, axis=None, keepdims=False):
     axes = _axes(axis, x.ndim)
-    if x.ndim == 0:
-        return np.array(x, copy=True)
     work = x.astype(np.float64)  # float32 results are formed in float64, then rounded once
     m, t, finite = _tail(work, axes)
     out = np.where(finite, np.where(finite, m, 0.0) + np.log1p(t), m)
@@ -53,22 +49,17 @@ def logsumexp(x, axis=None, keepdims=False):
 
 
 def log_softmax(x, axis=-1):
-    if x.size == 0:
-        return np.array(x, copy=True)
     work = x.astype(np.float64)
-    if x.ndim == 0:
-        return np.where(work == -np.inf, -np.inf, 0.0).astype(x.dtype)
     ax = axis % x.ndim
     m, t, finite = _tail(work, (ax,))
     # log p_i = (x_i - m) - log1p(t). The order matters: for the maximum, x_i - m is exactly 0,
     # so the tiny log1p(t) survives.
-    gap = np.full(work.shape, -np.inf)
-    ok = np.broadcast_to(finite, work.shape) & np.isfinite(work)
+    ok = np.isfinite(work)
+    gap = np.zeros(work.shape)
     np.subtract(work, np.where(finite, m, 0.0), out=gap, where=ok)
-    out = np.where(ok, np.where(ok, gap, 0.0) - np.log1p(t), -np.inf)
+    out = np.where(ok, gap - np.log1p(t), -np.inf)
     inf_count = np.sum(work == np.inf, axis=ax, keepdims=True)
-    if (inf_count > 0).any():
-        share = -np.log(np.maximum(inf_count, 1))
-        out = np.where(inf_count > 0, np.where(work == np.inf, share, -np.inf), out)
+    share = -np.log(np.maximum(inf_count, 1))
+    out = np.where(inf_count > 0, np.where(work == np.inf, share, -np.inf), out)
     with np.errstate(over="ignore"):
         return out.astype(x.dtype)

@@ -83,6 +83,15 @@ def axis_and_keepdims(sol):
             close(got, np.log(np.sum(np.exp(x), axis=axis, keepdims=keep)), rtol=1e-12, atol=1e-13)
     y = quiet(sol.log_softmax, x, axis=2)
     close(np.exp(y).sum(axis=2), np.ones((3, 1, 2)), rtol=1e-12)
+    close(quiet(sol.log_softmax, x), quiet(sol.log_softmax, x, axis=3), name="default axis")
+
+
+@check(req="R1", proves="a single entry has probability one, whatever its value")
+def single_entry(sol):
+    for v in (5.0, 0.0, -3.0):
+        close(quiet(sol.log_softmax, np.array([v])), np.array([0.0]))
+        close(quiet(sol.logsumexp, np.array([v])), np.array(v))
+    close(quiet(sol.log_softmax, np.array([[2.0], [9.0]])), np.zeros((2, 1)))
 
 
 @check(req="R3", proves="float32 stays float32 and is accurate where float32 exp underflows")
@@ -149,6 +158,8 @@ def positive_infinity(sol):
     h, n = -np.log(2.0), -np.inf
     want = np.array([[h, n, h, n], [0.0, n, n, n], [-np.log(4.0)] * 4])
     close(quiet(sol.log_softmax, x), want, rtol=1e-12)
+    # On its own, so that no other slice can trigger the special case for it.
+    close(quiet(sol.log_softmax, np.array([np.inf, 0.0])), np.array([0.0, n]))
 
 
 @check(req="R6", proves="empty reductions return the empty-sum value instead of raising")

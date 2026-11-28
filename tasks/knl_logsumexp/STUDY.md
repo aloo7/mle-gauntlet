@@ -11,7 +11,8 @@ The fix is to never form `1 + t`. Remove one copy of the maximum, sum the rest i
 ## What each check proves
 * `matches_decimal_on_ordinary_values`: the function is right on easy numbers (the test everyone writes).
 * `survives_large_magnitudes`, `survives_huge_gaps`: no overflow, and log probabilities as small as `-1.5e300` are not clipped.
-* `axis_and_keepdims`: tuples, negatives, `None`, and only the reduced axes are squeezed.
+* `axis_and_keepdims`: tuples, negatives, `None`, and only the reduced axes are squeezed. The default axis is the last one.
+* `single_entry`: one class has probability one. An early return for small arrays gets this wrong.
 * `float32_contract`: output dtype is kept, but the work is done in float64 and rounded once.
 * `input_not_modified`: no in-place clamping of the caller's data.
 * `dominant_entry_relative_accuracy`, `dominant_entry_moves_between_slices`: tiny results keep 10 correct digits, for every slice.

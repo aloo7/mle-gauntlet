@@ -9,7 +9,7 @@ def logsumexp(x: np.ndarray, axis: int | tuple[int, ...] | None = None, keepdims
 def log_softmax(x: np.ndarray, axis: int = -1) -> np.ndarray
 ```
 
-`x` is a float32 or float64 array. Entries may be any finite value, `-inf` or `+inf`, but never NaN.
+`x` is a float32 or float64 array with at least one dimension. Entries may be any finite value, `-inf` or `+inf`, but never NaN.
 
 ## Requirements
 
