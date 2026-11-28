@@ -1,0 +1,9 @@
+id = "rag_bm25"
+title = "incremental BM25 with sparse top-k search"
+camp = "retrieval"
+topic = "Sparse retrieval"
+difficulty = "hard"
+expert_minutes = 50
+requires_gpu = false
+numeric = true
+exports = ["BM25"]

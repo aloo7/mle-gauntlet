@@ -1,0 +1,9 @@
+id = "evl_judge_agreement"
+title = "ordinal agreement and paired position bias"
+camp = "evaluation"
+topic = "Inter-rater agreement"
+difficulty = "hard"
+expert_minutes = 45
+requires_gpu = false
+numeric = true
+exports = ["cohen_kappa", "swap_test"]

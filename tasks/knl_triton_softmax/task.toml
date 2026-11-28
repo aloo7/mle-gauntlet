@@ -1,0 +1,9 @@
+id = "knl_triton_softmax"
+title = "Fused row softmax in Triton"
+camp = "kernel"
+topic = "Triton tiling, stable reductions and strided layouts"
+difficulty = "frontier"
+expert_minutes = 90
+requires_gpu = true
+numeric = false
+exports = ["softmax"]

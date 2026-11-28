@@ -1,0 +1,105 @@
+# Text columns of the README task table. `bug` is a mutant file name without .py.
+
+[cmp_gptq]
+hard = "Error feedback through the Cholesky factor of the inverse Hessian, with groups, activation order and dead columns interacting"
+bug = "static_group_scales"
+
+[cmp_int8]
+hard = "Integer-only inference: fixed-point multipliers, two saturation points and a tie rule, all exact"
+bug = "requant_in_float"
+
+[cmp_lora]
+hard = "Merge and unmerge must restore every bit for any order of several adapters"
+bug = "unmerge_subtracts"
+
+[dat_inr_converge]
+hard = "A grammar for Indian currency in figures, words and Devanagari digits, with exact paise and three independent paths"
+bug = "commas_are_ignored"
+
+[dat_leakage]
+hard = "Exact Jaccard cut-offs, cross-fitted target encoding and rank AUC with ties, with no in-sample leak in the detector itself"
+bug = "in_sample_categories"
+
+[dat_minhash]
+hard = "Calibrated LSH recall and false-positive rate, exact hashing arithmetic and a verified threshold"
+bug = "TODO"
+
+[evl_calibration]
+hard = "Bin edges, tie groups and a temperature fit that must reach the true optimum or the stated bound"
+bug = "split_mass_ties"
+
+[evl_judge_agreement]
+hard = "Weighted kappa, position bias after label swap and exact binomial tails, with degenerate tables defined"
+bug = "reverse_semantics"
+
+[evl_pass_at_k]
+hard = "Unbiased pass@k in exact form and a paired bootstrap whose quantiles and p-value are fully specified"
+bug = "unpaired_draws"
+
+[inf_kv_cache]
+hard = "Left padding, sliding window, rollback and chunked decode must all agree with a full forward pass"
+bug = "evict_before_attending"
+
+[inf_paged_kv]
+hard = "Copy on write, reference counts, prefix sharing and atomic failure in one allocator"
+bug = "prefix_key_is_block_content"
+
+[inf_sampling]
+hard = "The order of penalty, temperature, top-k and top-p, with renormalisation and tie rules exact"
+bug = "top_p_skips_renormalise"
+
+[inf_spec_decode]
+hard = "The output distribution must equal the target, proved by exact enumeration and a powered test"
+bug = "residual_is_target"
+
+[knl_ce_memory]
+hard = "Loss and gradients to a few ulp with peak memory under a fixed budget and no logits matrix"
+bug = "naive_saturation"
+
+[knl_fp8_cast]
+hard = "Correct rounding for three formats, with NaN, overflow and layout rules, at a speed floor"
+bug = "double_rounding_f16"
+
+[knl_logsumexp]
+hard = "Near the last bit of float64 under heavy cancellation, at array speed"
+bug = "textbook_shift"
+
+[knl_online_softmax]
+hard = "Tiled attention with a running maximum, masks and constant memory, equal to full attention"
+bug = "denominator_not_rescaled"
+
+[knl_topk_throughput]
+hard = "Exact ties and NaN order for batched top-k while beating a full sort by a stated factor"
+bug = "TODO"
+
+[knl_triton_softmax]
+hard = "One fused Triton kernel for any width, stride and output view (GPU task, checked on the CPU interpreter)"
+bug = "zero_padding"
+
+[mlo_grad_accum]
+hard = "Uneven micro-batches, regularisation, clipping and empty batches must equal one large batch"
+bug = "mean_of_means"
+
+[mlo_loss_scaling]
+hard = "Overflow detection, unscale order, skipped steps and checkpointing of the scaler state"
+bug = "clip_before_unscale"
+
+[mlo_lr_schedule]
+hard = "Closed-form cosine cycles to the last bit, with restartable state and several parameter groups"
+bug = "angle_subtraction"
+
+[mlo_resume]
+hard = "A resumed run must match the uninterrupted one bit for bit, for any worker count, without touching global state"
+bug = "per_worker_streams"
+
+[rag_bm25]
+hard = "Incremental statistics that match Decimal truth after any add or remove, with sparse search speed"
+bug = "stale_lengths"
+
+[rag_eval_harness]
+hard = "Separates retrieval from generation with nested evidence, abstentions and a paired test"
+bug = "counts_nested"
+
+[rag_rank_metrics]
+hard = "nDCG ideal over unseen documents, competition ranks and fusion order decided by exact rationals"
+bug = "float_accumulator"
