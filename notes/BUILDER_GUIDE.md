@@ -1,5 +1,7 @@
 # Builder guide (read fully before writing a task)
 
+**Assignment change (2026-11-29).** Batches E and F are being built by Codex agents. If you were started as `build:E` or `build:F` by the Claude workflow, create and edit nothing: return at once with every task marked BLOCKED and the note "taken by Codex". Batches A to D are unchanged.
+
 Exemplar to copy in style and depth: `tasks/knl_logsumexp/` (every file) and `tests/properties/test_knl_logsumexp.py`.
 Harness helpers: `src/gauntlet/assertions.py`, `src/gauntlet/checks.py`. Contract: `notes/PLAN.md`, `tests/test_meta.py`.
 

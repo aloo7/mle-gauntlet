@@ -1,0 +1,31 @@
+# How I work
+
+This repository was built with coding agents, heavily, and I want that to be plain. What I own is the specification, the verification design and every decision about what counts as correct. The method is agent-first and verifier-first.
+
+## Who did what
+
+| part | done by |
+|---|---|
+| Harness (`src/gauntlet`), first task, review tasks, `AUTHORING.md` | Claude Opus 5.5 in Claude Code, working from my written specification |
+| Task batches A to D | Claude Sonnet 5.5 subagents in Claude Code, one per batch, from `notes/SPECS.md` |
+| Task batches E and F | Codex with gpt-6.2-sol, from the same specification |
+| Agent measurements | Claude Code and Codex in an isolated sandbox, see `results/DIFFICULTY.md` |
+| Final review | reviewer agents that had not seen the build, see `notes/FRESH_REVIEW.md` |
+
+The batch of each task is in `notes/SPECS.md`. Codex wrote some tasks that Codex was later measured on. The measured runs cannot read the repository, earlier sessions or saved memories, and `results/DIFFICULTY.md` reports both agents on every task so the two authorship groups can be compared.
+
+## The rules I hold agents to
+
+1. **The verifier comes first.** The harness, the meta-tests and the contract in `notes/PLAN.md` existed before the second task did. An agent's report is not evidence. The output of the gate is.
+2. **Ground truth comes from somewhere else.** A grader never imports the reference. It uses exact arithmetic, brute force, closed forms, hand values or another library's kernel.
+3. **Plant the bug before trusting the test.** A check that has never failed has proved nothing. Every check must fail at least one mutant or the starter, and every mutant must pass at least one check, so it is a real near miss.
+4. **Let a correct stranger in.** Every task carries a correct solution written a different way. This is the only defence against a grader that rewards copying the author.
+5. **Ask a machine for the bugs nobody thought of.** `python -m gauntlet automutate` edits the reference one token at a time. Each survivor is either a hole in the grader, redundant code, or an equivalent program, and someone has to say which.
+6. **Change the seed.** A grader that passes on one seed has been tested once. The audit moves every seed and runs everything five times.
+7. **Assume the solver cheats.** Solutions run in a disposable process with a tamper guard, and `tests/test_cheats.py` attacks every task with objects that compare equal to everything, monkeypatched libraries and patched graders.
+8. **Write failures down as they happen.** `notes/build_log.md` is dated and includes my own mistakes. `CASE_STUDIES.md` uses nothing else.
+9. **No number without a command.** Numbers in the documents come from `results/*.json`, written by a script in this repository.
+
+## What agents were good and bad at here
+
+They were fast at writing a first reference, a spec and plausible mutants. They were unreliable at noticing that their own ground truth was wrong, that a check could not fail, or that a spec left a rule unsaid. The harness exists because of that gap, and the build log shows it catching exactly those errors, including in work I had already accepted.

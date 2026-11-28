@@ -266,6 +266,7 @@ def attempt(cfg: Config, task: Task, k: int, out_dir: Path) -> dict[str, Any]:
             "PYTHONNOUSERSITE": "1",
             "VIRTUAL_ENV": str(cfg.venv),
             "TMPDIR": tmp,
+            "CLAUDE_CODE_TMPDIR": tmp,  # its default is a shared directory the sandbox denies
             "LANG": "en_US.UTF-8",
             "TERM": "dumb",
             "OMP_NUM_THREADS": "2",
