@@ -1,0 +1,9 @@
+id = "mlo_loss_scaling"
+title = "Dynamic loss scaler: unscale once, skip on overflow, grow and back off"
+camp = "mlops"
+topic = "Mixed-precision training"
+difficulty = "hard"
+expert_minutes = 70
+requires_gpu = false
+numeric = true
+exports = ["LossScaler"]

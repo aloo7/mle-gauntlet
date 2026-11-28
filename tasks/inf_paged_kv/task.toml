@@ -1,0 +1,9 @@
+id = "inf_paged_kv"
+title = "Paged KV cache block manager with copy-on-write and prefix sharing"
+camp = "inference"
+topic = "LLM inference"
+difficulty = "frontier"
+expert_minutes = 90
+requires_gpu = false
+numeric = true
+exports = ["PagedKVCache", "OutOfBlocks"]
