@@ -61,7 +61,7 @@ def task_table() -> str:
 
 def headline() -> str:
     v, review = load("validate"), load("review_audit")["tasks"]
-    flagged = sum(any(f["severity"] == "error" for f in fs) for fs in review.values())
+    flagged = sum(r["errors"] > 0 for r in review.values())
     auto = load("automutate")
     graded = sum(x["graded"] for x in auto.values())
     killed = sum(x["killed"] for x in auto.values())
