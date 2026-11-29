@@ -1,0 +1,9 @@
+id = "knl_ce_memory"
+title = "Cross entropy and its gradients without materialising the logits"
+camp = "kernel"
+topic = "Memory efficient loss kernels"
+difficulty = "hard"
+expert_minutes = 60
+requires_gpu = false
+numeric = true
+exports = ["chunked_cross_entropy"]

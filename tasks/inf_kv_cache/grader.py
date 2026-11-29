@@ -99,12 +99,24 @@ def chunk(g, b, n, d):
 class Run:
     """Drives a solution and the model in lockstep and compares after every call."""
 
-    def __init__(self, sol, g, d=8, heads=2, window=None, rollback=0, base=10000.0, sizes=False):
-        self.d, self.sizes = d, sizes
+    def __init__(
+        self, sol, g, d=8, heads=2, window=None, rollback=0, base=10000.0, sizes=False, grad=False
+    ):
+        self.d, self.sizes, self.grad = d, sizes, grad
         self.w = weights(g, d)
+        # With grad, the solution gets trainable weights and trainable inputs (a model mid training
+        # run for a quick eval); the oracle always works on detached copies.
+        plain = [w.clone() for w in self.w]
+        if grad:
+            for w in self.w:
+                w.requires_grad_(True)
         kw = {"window": window, "rollback": rollback, "rope_base": base}
         self.obj = sol.CachedAttention(*self.w, heads, **kw)
-        self.model = Model(self.w, heads, window, rollback, base)
+        self.model = Model(plain, heads, window, rollback, base)
+
+    def feed(self, x):
+        """The tensor handed to the solution: trainable when this run is a grad run."""
+        return x.clone().requires_grad_(True) if self.grad else x
 
     def compare_state(self):
         if self.sizes:
@@ -112,8 +124,10 @@ class Run:
             exact_equal(self.obj.cache_sizes(), self.model.sizes, "cache_sizes()")
 
     def prefill(self, x, mask, zero_pads=False):
-        keep = x.clone(), mask.clone()
+        keep = x.detach().clone(), mask.clone()
+        x = self.feed(x)
         got = is_tensor(self.obj.prefill(x, mask), tuple(x.shape), torch.float64, "prefill")
+        expect(not got.requires_grad, "prefill output must not require grad")
         want = self.model.prefill(*keep)
         if zero_pads:  # asserted in the checks that are about it, so other checks stay informative
             expect(bool((got[~mask] == 0).all()), "padded positions must be exactly 0.0 (no NaN)")
@@ -122,9 +136,11 @@ class Run:
         return got
 
     def decode(self, xc):
-        keep = xc.clone()
+        keep = xc.detach().clone()
         n = xc.shape[1]
+        xc = self.feed(xc)
         got = is_tensor(self.obj.decode(xc), (xc.shape[0], n, self.d), torch.float64, "decode")
+        expect(not got.requires_grad, "decode output must not require grad")
         close(got, self.model.decode(keep), rtol=TOL, atol=TOL, name=f"decode of {n} tokens")
         self.compare_state()
         return got
@@ -210,7 +226,8 @@ def chunked_decode_any_split(sol):
 
 
 @check(
-    req="R4", proves="window attention uses absolute positions for prefill, long chunks and decode"
+    req="R4",
+    proves="window attention keeps absolute positions: long chunks, and decode past many evictions",
 )
 def window_semantics(sol):
     g = rng(6)
@@ -219,10 +236,7 @@ def window_semantics(sol):
         r.prefill(*batch(g, [0, 3, 1], 8, 8))
         for n in (1, 4, 2, 1, 5):  # 4 and 5 are longer than the window
             r.decode(chunk(g, 3, n, 8))
-
-
-@check(req="R4", proves="after many evictions the rotary positions are still absolute")
-def long_decode_past_window(sol):
+    # Thirty steps past a window of 4: positions are large and many evictions have happened.
     g = rng(7)
     r = Run(sol, g, window=4, rollback=0, base=50.0, sizes=True)
     r.prefill(*batch(g, [0, 2], 6, 8))
@@ -257,6 +271,12 @@ def eviction_sizes(sol):
     r.decode(chunk(g, 3, 0, 8))
     r.truncate(1)
     r.decode(chunk(g, 3, 1, 8))
+    # rollback is independent of the window: with no window it must not cap or evict anything
+    r = Run(sol, g, window=None, rollback=3, sizes=True)
+    r.prefill(*batch(g, [1, 0, 3], 5, 8))
+    r.decode(chunk(g, 3, 4, 8))
+    r.truncate(2)
+    r.decode(chunk(g, 3, 3, 8))
 
 
 @check(
@@ -312,6 +332,23 @@ def truncate_errors_leave_state(sol):
     raises(ValueError, r.obj.truncate, 1)  # a second one would leave 2
     r.compare_state()
     r.decode(chunk(g, 2, 3, 8))
+    # the failing row must not be the first: a check of row 0 alone, or a loop that shortens
+    # rows until it meets the bad one, would pass every case above
+    r = Run(sol, g, sizes=True)
+    r.prefill(*batch(g, [0, 3, 1], 5, 8))  # real counts 5, 2, 4
+    raises(ValueError, r.obj.truncate, 3)  # row 0 and row 2 could give 3, row 1 cannot
+    r.compare_state()
+    r.decode(chunk(g, 3, 2, 8))
+    r.truncate(2)  # now every row can
+    r = Run(sol, g, window=3, rollback=1, sizes=True)  # cap 4
+    r.prefill(*batch(g, [6, 0, 5], 8, 8))  # real counts 2, 8, 3; sizes 2, 4, 3
+    raises(
+        ValueError, r.obj.truncate, 2
+    )  # row 1 would keep 2 keys but needs 3; rows 0 and 2 are fine
+    r.compare_state()
+    r.decode(chunk(g, 3, 2, 8))
+    r.truncate(1)  # row 1 keeps 3 keys, which is enough
+    r.decode(chunk(g, 3, 1, 8))
 
 
 @check(req="R7", proves="constructor arguments are validated")
@@ -377,3 +414,9 @@ def isolation(sol):
         exact_equal(c2, keep2, "chunk b")
     for w, k in zip(a.w, keep, strict=True):
         exact_equal(w, k, "weight")
+    # trainable weights and inputs: no output may carry a graph, whatever the caller left on
+    c = Run(sol, g, window=2, rollback=1, sizes=True, grad=True)
+    c.prefill(*batch(g, [1, 0], 5, 8))
+    c.decode(chunk(g, 2, 2, 8))
+    c.truncate(1)
+    c.decode(chunk(g, 2, 1, 8))

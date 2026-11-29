@@ -1,0 +1,9 @@
+id = "dat_leakage"
+title = "Audit a train/test split for leakage"
+camp = "data"
+topic = "Similarity, split integrity and held-out rank discrimination"
+difficulty = "frontier"
+expert_minutes = 100
+requires_gpu = false
+numeric = true
+exports = ["audit_leakage"]

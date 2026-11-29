@@ -9,6 +9,7 @@ Pooling residuals globally lets overconfidence and underconfidence cancel across
 ## What each check proves
 * `ordinary_width` compares the ordinary default width calculation to exact sums.
 * `width_edges` checks exact boundaries, neighboring floats, zero and one.
+* `width_edges_any_count` places confidences exactly on, and one float either side of, the edges j/3 and j/10, where `ceil(p*b)-1` and `int(p*b)` pick the wrong bin.
 * `argmax_ties` verifies lowest-index classification on tied maxima.
 * `mass_ties` holds a large tie together even when it crosses quantile boundaries.
 * `classwise_all_columns` gives every column a vote with independently computed bins.
@@ -17,7 +18,7 @@ Pooling residuals globally lets overconfidence and underconfidence cancel across
 * `flat_likelihood` checks the canonical fit when logits contain no within-row differences.
 * `extreme_logits` mixes large separable logits with rows that determine an interior optimum.
 * `shift_and_scale` checks the corresponding transformations of softmax and temperature.
-* `validation` checks ValueError with malformed shapes, labels, probability rows and binning.
+* `validation` checks ValueError with malformed shapes, labels, probability rows and binning, and pins the row-sum tolerance: sums off by 5e-6 raise, a sum off by 5e-7 is accepted.
 
 ## Five likely questions
 1. **Why take the absolute value after summing each bin?** Calibration compares expected and observed event rates within a group.

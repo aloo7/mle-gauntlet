@@ -70,6 +70,9 @@ def rejects_invalid_inputs(sol):
     for left, right, kwargs in [
         ([], [], {}),
         (a, [], {}),
+        # Both sequences nonempty: a truncating zip would return a plausible tuple.
+        (a * 2, a, {}),
+        (a, a * 2, {}),
         (a, [(0, 0)], {}),
         (a, a, {"replicates": 0}),
         (a, a, {"replicates": -1}),

@@ -72,6 +72,30 @@ def width_edges(sol):
     compare(sol.ece(p, y, 4, classwise=True), oracle(p, y, 4, classwise=True))
 
 
+@check(req="R2", proves="width edges j/b are exact for bin counts that are not powers of two")
+def width_edges_any_count(sol):
+    # p * b is inexact here, so ceil(p * b) - 1 or int(p * b) misplace the float64 edge j / b.
+    # Each case pairs the edge value with a neighbour so a misplacement changes the pooled residual.
+    third, two_thirds = 1 / 3, 2 / 3
+    cases = [
+        (3, [two_thirds, np.nextafter(two_thirds, 1), np.nextafter(two_thirds, 0), 0.6]),
+        (10, [0.7, 0.65, 0.9, 0.85, 0.6]),
+        (10, [0.7, np.nextafter(0.7, 1), np.nextafter(0.7, 0), 0.75]),
+    ]
+    for bins, confidences in cases:
+        p = data(confidences)
+        y = np.arange(len(p)) % 2
+        for classwise in (False, True):
+            compare(
+                sol.ece(p, y, bins, classwise=classwise), oracle(p, y, bins, classwise=classwise)
+            )
+    # Classwise columns also carry 1 - p, which lands on the edges 1/3 and 3/10.
+    for bins, edge in ((3, third), (10, 0.3)):
+        p = np.array([[1 - edge, edge], [1 - edge, edge], [0.5, 0.5]])
+        y = np.array([1, 0, 0])
+        compare(sol.ece(p, y, bins, classwise=True), oracle(p, y, bins, classwise=True))
+
+
 @check(req="R1", proves="the winner is the lowest index among classes tied at the maximum")
 def argmax_ties(sol):
     p = np.array([[0.4, 0.4, 0.2], [0.25, 0.375, 0.375]], dtype=np.float32)
@@ -182,6 +206,11 @@ def validation(sol):
         raises(ValueError, sol.ece, x, labels)
         raises(ValueError, sol.fit_temperature, x, labels)
     for x in (np.array([[0.7, 0.4]]), np.array([[-0.1, 1.1]]), np.array([[1.0000005]])):
+        raises(ValueError, sol.ece, x, y)
+    # Row sums inside the 1e-6 tolerance are accepted, those just outside it are rejected.
+    ece_ok = sol.ece(np.array([[0.5, 0.5000005]]), y)
+    close(is_number(ece_ok), float(oracle(np.array([[0.5, 0.5000005]]), y, 15)), atol=1e-12)
+    for x in (np.array([[0.5, 0.500005]]), np.array([[0.5, 0.499995]])):
         raises(ValueError, sol.ece, x, y)
     for kwargs in ({"bins": 0}, {"bins": -1}, {"binning": "other"}):
         raises(ValueError, sol.ece, np.array([[1.0]]), y, **kwargs)

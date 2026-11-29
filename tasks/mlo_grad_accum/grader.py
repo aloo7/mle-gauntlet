@@ -36,9 +36,11 @@ class Toy(nn.Module):
                 p.copy_(torch.from_numpy(r.normal(0.0, 0.7, tuple(p.shape))))
         self.to(dtype)
         self.modes: list[bool] = []
+        self.seen: list[torch.Tensor] = []  # the inputs of every forward call, in call order
 
     def forward(self, x):
         self.modes.append(self.training)
+        self.seen.append(x)
         h = torch.tanh(self.mix(self.emb(x) + self.frozen))
         steps = torch.arange(1, x.shape[1] + 1, dtype=h.dtype).view(1, -1, 1)
         h = h + h.cumsum(dim=1) / steps  # causal: position t sees positions <= t of its own row
@@ -393,6 +395,14 @@ def generator_consumed_once(sol):
     expect(next(g, None) is None, "the generator must not be left with items")
     want, _ = truth_step(twin, batches, -100, 0.0, None)
     same(loss, want, 1e-10, "loss from a one-shot generator")
+    # In order: the micro-batches have distinct shapes, so each forward call says which one it
+    # was. The sum is order-blind to about 1e-16, so only the recorded calls can show a reversal.
+    # A batch with nothing labelled may be skipped, so only the labelled ones must appear.
+    index = {tuple(x.shape): i for i, (x, _) in enumerate(batches)}
+    order = [index[tuple(x.shape)] for x in model.seen]
+    expect(order == sorted(order), f"micro-batches were processed out of order: {order}")
+    labelled = {i for i, (_, y) in enumerate(batches) if bool((y != -100).any())}
+    expect(labelled <= set(order), f"labelled micro-batches {labelled} but forward saw {order}")
     run_steps(sol, [data(23, UNEVEN, ignore_frac=0.1)], gen=True, label="generator")
 
 
@@ -445,6 +455,7 @@ def invalid_arguments(sol):
         {"l2": nan},
     ):
         model = Toy(torch.float64)
+        model.eval()  # entering train mode counts as doing something before the check
         opt = Momentum(model)
         for p in model.parameters():
             if p.requires_grad:
@@ -460,6 +471,7 @@ def invalid_arguments(sol):
             l2=args["l2"],
         )
         expect(opt.calls == 0 and not model.modes, f"{kw}: the optimizer or the model was used")
+        expect(model.training is False, f"{kw}: the model mode was changed before validation")
         expect(
             all(bool((p.grad == 5.0).all()) for p in model.parameters() if p.requires_grad),
             f"{kw}: gradients were touched",

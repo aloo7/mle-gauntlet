@@ -10,7 +10,7 @@ The with-replacement approximation overcounts the chance of repeated failed atte
 * `one_draw` checks the empirical probability for a single draw.
 * `without_replacement` compares the unbiased probability to exact integer counts, including large populations.
 * `endpoints` checks empty selections and cases where success is guaranteed.
-* `rejects_invalid_inputs` covers validation on shortcut paths and malformed bootstrap configurations.
+* `rejects_invalid_inputs` covers validation on shortcut paths and malformed bootstrap configurations, including unequal nonempty paired lengths that a truncating zip would silently accept.
 * `macro_weight` checks equal problem weights and the sign of the paired effect.
 * `joint_resampling` uses a constant improvement to expose independent resampling.
 * `enumerated_bootstrap` maps every index row of a tiny example to one of four exact outcomes.

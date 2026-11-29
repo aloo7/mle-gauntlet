@@ -20,12 +20,12 @@ A learning-rate schedule is a pure function of the step number. Warmup ramps the
 * `cycle_start_is_base`: the first step of every cycle is exactly `base_lr` for any floor.
 * `end_is_exact_floor`: every step at or after `total_steps` is exactly `lo`, including very large steps.
 * `restart_boundaries`: cycle boundaries are `floor(k * d / cycles)`, each cycle restarts at the peak, and the last step of a cycle is not forced to the floor.
-* `degenerate_shapes`: zero warmup, warmup equal to the whole run (cycles ignored), ratio 1.0, and a one-step run.
+* `degenerate_shapes`: zero warmup, warmup equal to the whole run (cycles ignored), ratio 1.0 (constant after warmup, but the warmup ramp is still the ramp), and a one-step run.
 * `defaults`: with the optional arguments left out, there is no warmup, a zero floor and one cycle.
-* `invalid_arguments`: every listed bad argument raises `ValueError` in the function and the constructor, per group and for a ratio sequence of the wrong length.
+* `invalid_arguments`: every listed bad argument raises `ValueError` in the function and the constructor, per group and for a ratio sequence of the wrong length. A bad base rate or ratio in a later group (not the first) must raise too, and a schedule that is all warmup (no cosine phase, `cycles` ignored) must be accepted by the constructor as well as by `lr_at`.
 * `scheduler_tracks_function`: the scheduler writes exactly `lr_at(last_step)` to each group (per-group base and ratio, bit for bit, far past the end), at construction and after every `step()`, and the caller's ratio list was copied, not kept.
 * `resume_is_bitwise`: a loaded scheduler on a different optimizer, with different arguments and scrambled rates, continues bit for bit like the original.
-* `state_is_a_snapshot`: `state_dict` is detached from later steps, and loading neither aliases the state nor half-applies a bad one.
+* `state_is_a_snapshot`: `state_dict` is detached from later steps, and loading neither aliases the state nor half-applies a bad one. A state with the wrong group count is rejected by a scheduler whose every number differs from the state's, and the scheduler must then follow the same trajectory as an untouched twin for 70 steps, so a field copied before the check cannot hide.
 
 ## Five likely questions
 1. **Why does the warmup use `step + 1`?** So the first update does not run at rate 0 (a wasted step) and the ramp ends exactly on the peak. Any convention is fine if it is stated and tested at both ends.

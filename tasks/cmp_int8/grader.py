@@ -5,7 +5,7 @@ from fractions import Fraction
 
 import numpy as np
 
-from gauntlet import Check, checker, close, exact_equal, is_array, is_number, raises, rng
+from gauntlet import Check, checker, close, exact_equal, expect, is_array, is_number, raises, rng
 
 CHECKS: list[Check] = []
 check = checker(CHECKS)
@@ -364,6 +364,55 @@ def requant_is_fixed_point_not_float(sol):
             )
             want = gt_requant(a, *gt_fpm(m))
             assert int(got[0, 0]) == want, f"m={m} acc={a}: got {int(got[0, 0])}, want {want}"
+
+
+# (acc, mult, shift): v = acc * mult is a few units below the half-integer edge
+# (2k - 1) * 2**(shift - 1), with k between 33 and 127, so the exact integer recipe rounds down to
+# k - 1. v needs 55 to 62 bits, and float64 rounds it up onto the edge, where the float result is k.
+# Found offline by scanning mult over [2**30, 2**31) for acc = ceil((edge - w) / mult) with
+# acc * mult <= edge - 1, where w is half the float64 spacing at the edge. The check below
+# re-verifies every entry at grading time, so a wrong constant cannot go unnoticed.
+FLOAT_NEEDLES = [
+    (2095963859, 1087242703, 54),
+    (1649031596, 1086960769, 54),
+    (1042066575, 1097736299, 54),
+    (516850404, 1102263534, 52),
+    (369987753, 1089420294, 52),
+    (129212601, 1102263534, 50),
+]
+
+
+def float_requant(acc, mult, shift):
+    """What an engineer gets by running the recipe in float64 with the QUANTISED multiplier."""
+    v = acc * (mult * 2.0**-shift)
+    return max(-127, min(127, int(math.copysign(math.floor(abs(v) + 0.5), v))))
+
+
+@check(
+    req="R6", proves="the quantised multiplier applied in float64 differs from the integer recipe"
+)
+def requant_float64_with_quantised_multiplier(sol):
+    zero = np.zeros((1, 1), dtype=np.int8)
+    for acc, mult, shift in FLOAT_NEEDLES:
+        m = mult * 2.0**-shift  # exact in float64, and its (mult, shift) is the pair itself
+        want = gt_requant(acc, mult, shift)
+        if gt_fpm(m) != (mult, shift) or float_requant(acc, mult, shift) == want:
+            raise RuntimeError(
+                f"grader: needle {(acc, mult, shift)} no longer separates the models"
+            )
+        for a in (acc, -acc):
+            # x = 0 and w = 0, so the accumulator is the bias in units of x_scale * w_scale = m.
+            bias = np.array([a * m])
+            assert round(Fraction(float(bias[0])) / Fraction(m)) == a, (
+                "grader: bias is off by units"
+            )
+            got = quiet(sol.qlinear_forward, zero, 1.0, zero, np.array([m]), bias, 1.0)
+            is_array(got, (1, 1), np.int8)
+            want_a = gt_requant(a, mult, shift)
+            expect(
+                int(got[0, 0]) == want_a,
+                f"acc={a} mult={mult} shift={shift}: got {int(got[0, 0])}, want {want_a}",
+            )
 
 
 # ----------------------------------------------------------------------------- R7 saturation

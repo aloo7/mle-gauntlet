@@ -19,7 +19,7 @@ The reference carries each intermediate as a pair of doubles, `hi + lo`, with ab
 * `survives_large_magnitudes`, `survives_huge_gaps`: no overflow, and log probabilities as small as `-1.5e300` are not clipped.
 * `axis_and_keepdims`: tuples, negatives, `None`, and only the reduced axes are squeezed. The default axis is the last one.
 * `single_entry`: one class has probability one. An early return for small arrays gets this wrong.
-* `float32_contract`: output dtype is kept, but the work is done in float64 and rounded once.
+* `float32_contract`: output dtype is kept, but the work is done in float64 and rounded once. It also holds float32 to the 0.75 float32 ulp bound on a dominant entry with gaps 10 to 80, where the tail is 1e-5 to 1e-35: a float32 branch that does the textbook max shift in float64 and casts down is invisible on O(1) results and wrong by hundreds of ulps here.
 * `input_not_modified`: no in-place clamping of the caller's data.
 * `dominant_entry_relative_accuracy`, `dominant_entry_moves_between_slices`: tiny results keep 10 correct digits, for every slice.
 * `ties_at_the_maximum`: exactly one copy of the maximum is removed, not all of them.

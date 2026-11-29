@@ -58,6 +58,7 @@ class CachedAttention:
         for key in ("k", "v", "pos"):
             row[key] = row[key][-cap:] if len(row[key]) > cap else row[key]
 
+    @torch.no_grad()
     def prefill(self, x, pad_mask):
         if x.ndim != 3 or pad_mask.shape != x.shape[:2] or x.shape[2] != self.d:
             raise ValueError("shape")
@@ -79,6 +80,7 @@ class CachedAttention:
         self.rows = rows
         return out
 
+    @torch.no_grad()
     def decode(self, x_chunk):
         if self.rows is None:
             raise RuntimeError("no prefill")

@@ -109,12 +109,23 @@ def float32_contract(sol):
     got = is_array(quiet(sol.log_softmax, x), (2, 3), np.float32)
     close(got, np.stack([floats(dec_log_softmax(r)) for r in x]), rtol=1e-6, atol=1e-37)
     y = rng(4).normal(0, 4, size=(8, 7)).astype(np.float32)
-    within_ulps(
-        quiet(sol.logsumexp, y, axis=1), [dec_lse(r) for r in y], "float32 logsumexp", 1e-25
-    )
+    got = is_array(quiet(sol.logsumexp, y, axis=1), (8,), np.float32)
+    for k, r in enumerate(y):
+        extra = 1e-26 * (1 + abs(float(max(r))))  # the R4 allowance, per slice
+        within_ulps(got[k : k + 1], [dec_lse(r)], "float32 logsumexp", extra)
     within_ulps(
         quiet(sol.log_softmax, y), [e for r in y for e in dec_log_softmax(r)], "float32 log_softmax"
     )
+    # R4 holds in float32 as well: a dominant entry leaves a tail of exp(-gap) that a float64
+    # "textbook" shift (1 + tail, then log) rounds away. In float64 that costs 1e-16 absolute, which
+    # is invisible next to a float32 ulp of an O(1) result but is 1e-3 relative here. Results stay
+    # above the 1e-37 float32 floor up to gap 80 (exp(-80) = 1.8e-35).
+    for gap in (10.0, 17.0, 30.0, 50.0, 80.0):
+        z = np.array([0.0, -gap, -gap - 1.5, -gap], dtype=np.float32)
+        got = is_array(quiet(sol.logsumexp, z), (), np.float32, f"float32 gap {gap}")
+        within_ulps(got, [dec_lse(z)], f"float32 logsumexp gap {gap}", 1e-26)
+        got = is_array(quiet(sol.log_softmax, z), (4,), np.float32, f"float32 gap {gap}")
+        within_ulps(got, dec_log_softmax(z), f"float32 log_softmax gap {gap}")
     many = np.zeros(4096, dtype=np.float32) + np.float32(-30.0)
     many[0] = 0.0
     close(quiet(sol.logsumexp, many), np.array(float(dec_lse(many))), rtol=1e-6)

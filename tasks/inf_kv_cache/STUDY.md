@@ -17,16 +17,15 @@ The textbook cache is "concatenate the new key and value, attend to everything".
 * `empty_row_then_decode`: a row with no real tokens starts at position 0, next to rows with other padding.
 * `positions_survive_padding_in_decode`: decode positions continue each row's own count, with a rotary base small enough that a wrong position changes the answer.
 * `chunked_decode_any_split`: chunks of 1, 3, 2, 0, 4, 1 tokens match the oracle, and eight tokens one by one match the same eight in one call.
-* `window_semantics`: windows of 3, 1 and 4 with chunks longer than the window, using absolute positions.
-* `long_decode_past_window`: thirty steps past a window of 4, so positions are large and many evictions happened.
+* `window_semantics`: windows of 3, 1 and 4 with chunks longer than the window, using absolute positions, then thirty decode steps past a window of 4, so positions are large and many evictions have happened.
 * `prefill_longer_than_window`: a prefill of 10 tokens with window 2 still computes all ten outputs from the full input, then decodes from the shortened cache.
-* `eviction_sizes`: `cache_sizes()` follows `min(size + L, window + rollback)` per row, and equals `lengths()` without a window.
+* `eviction_sizes`: `cache_sizes()` follows `min(size + L, window + rollback)` per row, and equals `lengths()` without a window. A last case sets `rollback = 3` with no window: rollback is independent of the window, so nothing may be capped or evicted.
 * `truncate_then_append`: rollback then new tokens equals a recompute over the surviving tokens, repeated, down to the shortest row's whole length.
 * `truncate_with_window`: the same with eviction, using the rollback surplus.
-* `truncate_errors_leave_state`: an impossible truncate raises `ValueError` and changes nothing, including the case where a naive "n at most rollback" rule would wrongly accept a second truncate.
+* `truncate_errors_leave_state`: an impossible truncate raises `ValueError` and changes nothing, including the case where a naive "n at most rollback" rule would wrongly accept a second truncate. Two ragged batches (with and without a window) put the failing row after a row that could comply, so a check of row 0 alone, or a loop that shortens rows until it meets the bad one, is caught.
 * `constructor_validation`: head count and head size, window, rollback.
 * `state_validation_and_reset`: decode before prefill, bad masks and shapes, failed calls leave the state intact, a second prefill starts afresh with a new batch size.
-* `isolation`: inputs and weights are not written, returned tensors are private, two instances do not share a cache.
+* `isolation`: inputs and weights are not written, returned tensors are private, two instances do not share a cache. A last run hands the cache trainable weights and trainable inputs and requires every prefill and decode output to be free of autograd (`requires_grad` false), which a plain run with untracked tensors can never show.
 
 ## Five likely questions
 1. **Why does a constant position shift not matter, and why does the cache still care?** A rotary score depends on `pos_q - pos_k` only. Shifting every position of one row by the same amount cancels. What breaks it is mixing conventions, such as keys rotated with real positions and a query numbered by column.

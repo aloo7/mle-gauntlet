@@ -180,6 +180,33 @@ def normalized_answers(sol):
     )
 
 
+@check(
+    req="R3",
+    proves="alphanumerics outside ASCII survive tokenization and NFKC runs before casefold",
+)
+def unicode_alphanumerics(sol):
+    verify(
+        sol,
+        [
+            # isalnum keeps accented, CJK, Cyrillic, Greek and non-ASCII digit characters.
+            case(answers=("cafe au lait",), prediction="caf\u00e9 au lait"),
+            case(answers=("caf\u00e9 au lait",), prediction="CAF\u00c9 Au Lait"),
+            case(answers=("\u6771\u4eac \u30bf\u30ef\u30fc",), prediction="\u5927\u962a \u57ce"),
+            case(
+                answers=("\u043f\u0440\u0438\u0432\u0435\u0442 \u043c\u0438\u0440",),
+                prediction="\u041f\u0420\u0418\u0412\u0415\u0422 \u0431\u043e\u0440",
+            ),
+            case(answers=("\u03c3\u03bf\u03c6\u03af\u03b1 tea",), prediction="tea"),
+            case(answers=("tea",), prediction="\u0663 tea"),
+            # U+210C and U+1D2C have no case folding but NFKC maps them to capital H and A.
+            # Only NFKC then casefold gives h and a, so a casefold first solution misses.
+            case(answers=("h",), prediction="\u210c"),
+            case(answers=("a tea",), prediction="\u1d2c tea"),
+            case(answers=("ha h",), prediction="\u210c\u1d2c \u210c"),
+        ],
+    )
+
+
 @check(req="R4", proves="all four labels depend on full recall and EM, independently of precision")
 def four_way_labels(sol):
     verify(

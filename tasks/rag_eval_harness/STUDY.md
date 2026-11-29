@@ -14,6 +14,7 @@ Summing pairwise gold-to-chunk overlaps can reward duplicate chunks and double-c
 * `document_character_union` checks nested, repeated and overlapping spans across distinct documents using Unicode code point offsets.
 * `empty_and_partial_evidence` checks empty denominators, zero-length spans and partial retrieval.
 * `normalized_answers` checks Unicode normalization, punctuation boundaries, aliases, token counts and empty normalized strings.
+* `unicode_alphanumerics` checks that accented, CJK, Cyrillic, Greek and non-ASCII digit characters stay inside tokens, and that NFKC runs before casefold (U+210C and U+1D2C only reach lowercase in that order).
 * `four_way_labels` checks both dimensions of failure on a four-case grid.
 * `paired_ablations` checks signed, arm-specific deltas, the role of ties and the exact two-sided tail.
 * `empty_and_macro_report` checks the empty report and equal weighting of cases with unequal evidence sizes.

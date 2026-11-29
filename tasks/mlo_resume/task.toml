@@ -1,0 +1,9 @@
+id = "mlo_resume"
+title = "bit-for-bit resumable training under hidden global randomness"
+camp = "mlops"
+topic = "Training infrastructure"
+difficulty = "frontier"
+expert_minutes = 90
+requires_gpu = false
+numeric = true
+exports = ["Run"]

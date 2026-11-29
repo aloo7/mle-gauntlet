@@ -1,0 +1,9 @@
+id = "cmp_lora"
+title = "LoRALinear: named adapters with exact merge and unmerge"
+camp = "compression"
+topic = "Parameter-efficient fine-tuning"
+difficulty = "hard"
+expert_minutes = 75
+requires_gpu = false
+numeric = true
+exports = ["LoRALinear"]

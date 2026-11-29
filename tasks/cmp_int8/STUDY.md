@@ -26,6 +26,7 @@ Nothing here is hard individually. The task fails people through the interaction
 * `bias_is_quantised_to_int32`: bias ties round half to even, a bias beyond the int32 range clips instead of wrapping or failing.
 * `requant_ties_round_away`: with power-of-two multipliers every other accumulator is a tie, and hand values `+-1, +-3, +-5` give `+-1, +-2, +-3`.
 * `requant_is_fixed_point_not_float`: the grader searches, with exact fractions, for accumulators where the real multiplier and the 31-bit one round differently, and requires the integer answer.
+* `requant_float64_with_quantised_multiplier`: six hardcoded accumulator and multiplier pairs where the product needs 55 to 62 bits and sits just below a rounding edge, so float64 rounds it onto the edge and gives one more than the integer recipe. This catches a float requantisation that uses the 31-bit multiplier, which agrees with the integer recipe everywhere the product fits in 53 bits. The grader re-verifies each pair against its own float model before using it.
 * `output_saturates_symmetrically`: outputs beyond the range clip to `+-127`, and a sum of dot product and bias beyond int32 saturates instead of changing sign.
 * `bad_inputs_raise`: wrong dtypes raise `TypeError`, wrong shapes, scales and multipliers raise `ValueError`, inputs are left alone, `N = 0` works.
 * `dequantised_output_tracks_float`: the scales are applied in the right direction, within the bound in the spec.

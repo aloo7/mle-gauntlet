@@ -67,6 +67,7 @@ class CachedAttention:
         return k, v, pos, valid
 
     # -- public -------------------------------------------------------------------------------
+    @torch.no_grad()
     def prefill(self, x, pad_mask):
         if pad_mask.shape != x.shape[:2] or pad_mask.dtype != torch.bool or x.ndim != 3:
             raise ValueError("pad_mask must be a bool tensor of shape (B, T)")
@@ -85,6 +86,7 @@ class CachedAttention:
         self.state = (*self._keep(k, v, pos, pad_mask), n.clone())
         return out.clone()
 
+    @torch.no_grad()
     def decode(self, x_chunk):
         if self.state is None:
             raise RuntimeError("decode before prefill")

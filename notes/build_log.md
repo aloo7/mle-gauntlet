@@ -1,6 +1,6 @@
 # Build log
 
-Dated, in order, written while it happened. CASE_STUDIES.md only uses entries from this file.
+Dated, in order, written while it happened. CASE_STUDIES.md only uses entries from this file and from the builders' own logs (`notes/log_*.md`).
 
 ## 2026-11-29
 * Seed search: no `mle-taskbench` on disk. Building from scratch.
@@ -22,3 +22,6 @@ Dated, in order, written while it happened. CASE_STUDIES.md only uses entries fr
 
 ## mlo_grad_accum: a hole found by reading spec against grader
 * R6 says every stale `.grad` of the model is dropped. In the grader the optimizer always owned every trainable parameter, so plain `optimizer.zero_grad()` passed. New check with an optimizer over a subset, new mutant `optimizer_zero_grad`.
+
+## knl_fp8_cast: a property test that contradicted the spec
+* The full run of 04:31 failed `test_bfloat16_is_a_nearest_neighbour`. Hypothesis produced a negative NaN. The spec says every NaN becomes the one canonical code, so its sign is dropped, and the test demanded that the sign survive. Earlier runs had never drawn a negative NaN. The test was wrong, the reference was right. Fixed in the test.

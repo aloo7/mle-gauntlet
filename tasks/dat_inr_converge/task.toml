@@ -1,0 +1,9 @@
+id = "dat_inr_converge"
+title = "Normalize rupee amounts and independently reconcile three paths"
+camp = "data"
+topic = "Currency grammars, exact accounting and evidence agreement"
+difficulty = "frontier"
+expert_minutes = 110
+requires_gpu = false
+numeric = true
+exports = ["parse_inr", "converge", "INRParseError", "AmbiguousINRError"]

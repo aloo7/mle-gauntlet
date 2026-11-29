@@ -64,12 +64,14 @@ def truth(w, x, bits, gs, percdamp, actorder, **flags):
             if not flags.get("dead_kept"):
                 for r in range(rows):
                     wf[r][j] = Fraction(0)
-    mean = raw_mean if flags.get("damp_raw") else sum(h[j][j] for j in range(cols)) / cols
+    after_fix = [h[j][j] for j in range(cols)]  # dead columns now read 1; damping adds one constant
+    mean = raw_mean if flags.get("damp_raw") else sum(after_fix) / cols
     for j in range(cols):
         h[j][j] += Fraction(float(percdamp)) * mean
     if actorder:
         sign = -1 if flags.get("reverse_ties") else 1
-        order = sorted(range(cols), key=lambda j: (-live[j], sign * j))
+        key = after_fix if flags.get("key_after_dead_fix") else live
+        order = sorted(range(cols), key=lambda j: (-key[j], sign * j))
     else:
         order = list(range(cols))
     rank = {c: p for p, c in enumerate(order)}
@@ -375,24 +377,70 @@ def actorder_matches_exact_run(sol):
     agree(call(sol, w, x, kw["bits"], kw["gs"], kw["percdamp"], True), want)
 
 
+@check(req="R4", proves="act-order keys come from H before the dead fix, so dead columns go last")
+def actorder_with_dead_columns(sol):
+    # Column scales are powers of two, so the data stay dyadic. Several live diagonals sit below 1,
+    # which is where a key taken after the dead fix (dead columns read 1.0, and damping adds one
+    # constant to every key) would put a dead column in front of them. A dead column has no
+    # coupling, so it only matters through when its group's scale is fixed: groups of 2 make that
+    # visible, and the exact run is required to tell the two orders apart.
+    col_scale = np.array([0.25, 0.5, 2, 1, 0.5, 4, 0.25])
+    dead = (0, 3, 6)
+
+    def build(g):
+        x = corr_x(g, 6, 7, dead=dead) * col_scale
+        return g.normal(size=(3, 7)), x, {"bits": 3, "gs": 2, "percdamp": 1 / 16, "actorder": True}
+
+    def well_separated(w, x):  # live diagonals apart from each other and from the dead fix value 1
+        d = np.array([2 * (x[:, j] @ x[:, j]) / 6 for j in range(7) if j not in dead])
+        s = np.sort(d)
+        return bool((np.diff(s) > 1e-3 * s[1:]).all() and (np.abs(d - 1.0) > 1e-3).all())
+
+    w, x, kw, want = find_case(21, build, flags=("key_after_dead_fix",), accept=well_separated)
+    h_diag = 2 * np.diag(x.T @ x) / 6
+    assert (h_diag[list(dead)] == 0).all()
+    assert ((h_diag < 1) & (h_diag > 0)).any()
+    got = call(sol, w, x, kw["bits"], kw["gs"], kw["percdamp"], True)
+    agree(got, want)
+    for j in dead:
+        assert (got[0][:, j] == 0).all(), f"dead column {j} has non-zero codes"
+
+
 @check(req="R4", proves="equal diagonal entries are processed in increasing index order")
 def actorder_ties_keep_index_order(sol):
     # n = 8 and integer data make 2/n and every product exact, so the tied diagonal entries are
     # bit-identical however a solution orders the floating point operations.
     u = np.array([1.0, -2.0, 2.0, 0.0, 1.0, -1.0, 2.0, -1.0])  # sum of squares 16
     v = np.array([1.0, 1.0, -1.0, 1.0, -2.0, 0.0, 1.0, 0.0])  # sum of squares 9
+    t = np.array([1.0, -1.0, 1.0, -1.0, 0.0, 0.0, 0.0, 0.0])  # sum of squares 4
+    # 6 columns tie in two groups of three. 18 columns tie in three groups of six: NumPy's default
+    # argsort is an insertion sort, which happens to be stable, up to 16 elements, and an unstable
+    # introsort or SIMD sort beyond that, so only the larger case separates a missing kind="stable".
+    for seed, n_cols, vecs in ((11, 6, (u, v)), (12, 18, (u, v, t))):
 
-    def build(g):
-        cols = [g.permutation(u) if j % 2 == 0 else g.permutation(v) for j in range(6)]
-        x = np.stack(cols, axis=1)
-        return g.normal(size=(3, 6)), x, {"bits": 3, "gs": -1, "percdamp": 1 / 16, "actorder": True}
+        def build(g, n_cols=n_cols, vecs=vecs):
+            x = np.stack([g.permutation(vecs[j % len(vecs)]) for j in range(n_cols)], axis=1)
+            rows = 3 if n_cols == 6 else 2
+            return (
+                g.normal(size=(rows, n_cols)),
+                x,
+                {
+                    "bits": 3,
+                    "gs": -1,
+                    "percdamp": 1 / 16,
+                    "actorder": True,
+                },
+            )
 
-    w, x, kw, want = find_case(11, build, flags=("reverse_ties",))
-    d = np.diag(x.T @ x)
-    assert d[0] == d[2] == d[4]
-    assert d[1] == d[3] == d[5]
-    assert d[0] != d[1]
-    agree(call(sol, w, x, kw["bits"], kw["gs"], kw["percdamp"], True), want)
+        w, x, kw, want = find_case(seed, build, flags=("reverse_ties",))
+        d = np.diag(x.T @ x)
+        for k in range(len(vecs)):  # columns k, k + len(vecs), ... tie bit for bit
+            tied = d[k :: len(vecs)]
+            assert (tied == tied[0]).all()
+        assert len(set(d.tolist())) == len(vecs)
+        agree(
+            call(sol, w, x, kw["bits"], kw["gs"], kw["percdamp"], True), want, f"{n_cols} columns"
+        )
 
 
 @check(
@@ -431,7 +479,9 @@ def validation_and_purity(sol):
     raises(TypeError, f, w.tolist(), x, 4, 2)
     raises(TypeError, f, w, x.astype(np.int64), 4, 2)
     raises(TypeError, f, w, x, 4.0, 2)
-    raises(TypeError, f, w, x, True, 2)
+    raises(TypeError, f, w, x, True, 2)  # a bool is not an int here: bits, group_size, percdamp
+    raises(TypeError, f, w, x, 4, True)
+    raises(TypeError, f, w, x, 4, 2, True)
     raises(TypeError, f, w, x, 4, 2.0)
     raises(TypeError, f, w, x, 4, 2, "0.01")
     raises(TypeError, f, w, x, 4, 2, 0.01, 1)

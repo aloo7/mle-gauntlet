@@ -23,11 +23,11 @@ Gradient accumulation trains with a batch that does not fit in memory: run sever
 * `gradient_state_contract`: stale gradients (a planted 123.0, and the leftovers of the previous step) are discarded, and the gradient the optimizer consumed is the one still in `.grad`.
 * `optimizer_owns_a_subset`: the optimizer holds only part of the model, so `optimizer.zero_grad()` is not enough to drop stale gradients, and the norm still covers everything.
 * `one_graph_alive_at_a_time`: bytes saved for backward, tracked with `saved_tensors_hooks` and weak finalizers, do not grow with the number of micro-batches.
-* `generator_consumed_once`: a one-shot generator is fully consumed exactly once and gives the right answer.
+* `generator_consumed_once`: a one-shot generator is fully consumed exactly once and gives the right answer, and the model sees the micro-batches in the order the generator yielded them (the sum cannot show a reversal, the recorded forward calls can).
 * `training_mode`: the model is switched to training mode and left there.
 * `float32_model`: a float32 model keeps float32 parameters and gradients and matches float64 truth to 1e-5, with Python floats returned.
 * `full_trajectory`: four steps with every feature on (ignored tokens, dead micro-batches, `l2`, clipping, generator input, momentum) stay within 1e-10 of the full-batch run.
-* `invalid_arguments`: a bad `max_norm` or `l2` raises `ValueError` with the model, gradients and optimizer untouched.
+* `invalid_arguments`: a bad `max_norm` or `l2` raises `ValueError` with the model, gradients and optimizer untouched, and the model's mode unchanged (the model starts in eval mode, so switching it to train before validating is seen).
 
 ## Five likely questions
 1. **Why is the mean of micro-batch means wrong?** Each micro-batch mean divides by its own token count, so a token in a small micro-batch carries a larger weight. The full-batch mean divides everything by the total, which is a different weighting unless the counts are equal.

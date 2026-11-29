@@ -1,0 +1,14 @@
+# Fix round 5
+
+An independent read-only reviewer reported the holes below. Each was first reproduced with a new mutant that the old grader passed, then closed.
+
+## knl_ce_memory
+
+* **V = 1 with label smoothing.** The reviewer found that `degenerate_inputs` tried `V = 1` only with eps 0 and 0.4. The mutant `smoothing_single_class_noise` writes the target gradient as `(p_t - (1 - eps)) - eps / V` (the saturation form is kept for eps 0, so R7 still passes) and returned `-2.8e-17` at eps 0.1, which the old grader accepted. The loop now covers eps 0, 0.1, 0.3, 0.4, 0.7, 0.9 and 1 for both reductions and demands exact zeros. R3 already states that `V = 1` gives zero gradients and R2 allows any eps in [0, 1], so TASK.md did not need a change for this.
+* **ignore_index outside the dtype of targets.** The reviewer found that the reference cast targets to int64 before comparing. The mutant `int64_cast_ignore` is that old reference verbatim and passed every check. It is wrong in two ways: a uint64 target of `2**64 - 1` wraps to -1 and is silently ignored when `ignore_index=-1` (it must raise ValueError), and with `ignore_index=2**64 - 1` it raised ValueError although that token must be ignored. The reference now compares in the dtype of the targets (`_counted`), the alternate `two_pass_stats` uses exact Python ints, TASK.md R3 gained one sentence stating the by-value comparison, and `inputs_and_outputs` checks uint8 with -100 and 2**70, int8 with 1000, uint64 with 2**64 - 1 and 2**63 as both ignore index and target. A throwaway variant that casts `ignore_index` to the target dtype is killed by the uint8 case with an OverflowError.
+* While repairing the grader the first version of the new check passed `ignore=2**70` to torch for the ground truth and failed with an overflow inside torch. The truth now uses -100 for the cases where nothing is ignored.
+* The seed sweep caught one more error in my own work, unrelated to the findings: `two_pass_stats` failed `extreme_logits` at GAUNTLET_SEED_OFFSET 16 with `FloatingPointError: overflow encountered in divide`, from `tail / e_t` evaluated for rows whose result `np.where` then discards. Its `errstate` ignored only divide and invalid; it now ignores over as well. The sweep then showed 0 failures.
+
+## cmp_lora
+
+* **Error precedence.** The reviewer found that only part of the order TypeError, ValueError, KeyError, RuntimeError was tested. Three mutants passed the old grader: `error_dup_before_type` (duplicates rejected before entries are type checked, so `['a', 3, 'a']` raised ValueError), `key_before_duplicate` (`['zz', 'zz']` raised KeyError) and `unmerge_runtime_before_key` (unmerge checks each entry for RuntimeError before looking at the next entry, so `['c', 'zz']` raised RuntimeError). `merge_errors_are_atomic` now checks those lists, plus the TypeError and ValueError cases against RuntimeError for both calls, and all three mutants die there.

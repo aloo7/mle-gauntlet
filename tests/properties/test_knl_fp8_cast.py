@@ -56,7 +56,9 @@ def test_bfloat16_is_a_nearest_neighbour(x):
     # error is at most half a step: 2^(e-8) <= |x| * 2^-8 for normals, 2^-134 for subnormals
     bound = np.maximum(np.abs(x[fin].astype(np.float64)) * 2.0**-8, 2.0**-134)
     assert (err <= bound).all()
-    assert (np.signbit(back) == np.signbit(x)).all()
+    assert (
+        np.signbit(back[~nan]) == np.signbit(x[~nan])
+    ).all()  # NaN is canonical, its sign is dropped
 
 
 @given(hnp.arrays(np.uint16, st.integers(1, 60), elements=st.integers(0, 65535)))

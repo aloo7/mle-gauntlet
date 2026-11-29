@@ -2,7 +2,7 @@
 
 Neither truth uses integer rounding tricks, so a solution built on them is checked, not echoed.
 torch's float8_e4m3fn and bfloat16 casts are a second oracle, used only where conventions match
-(in range values; NaN-ness rather than NaN sign, since torch keeps the NaN sign and we do not).
+(in range values; NaN inputs are never compared with torch, whose NaN bits depend on the CPU path).
 """
 
 import math
@@ -356,7 +356,14 @@ def torch_oracle_bf16(sol):
     bits = np.concatenate([bits, ties, ties - np.uint32(1), ties + np.uint32(1)])
     x = f32(bits)
     t = torch.from_numpy(x.copy()).to(torch.bfloat16).view(torch.int16).numpy().view(np.uint16)
-    exact_equal(sol.float32_to_bfloat16_bits(x), t, "vs torch")
+    # Torch's NaN output depends on the CPU path: the scalar cast gives 0x7FC0, the AVX2 vector
+    # cast gives 0xFFFF, AVX512-BF16 keeps sign and payload. R4 fixes our NaN code at 0x7FC0, so
+    # NaN inputs are checked against the spec constant and only the other inputs against torch.
+    got_bits = is_array(sol.float32_to_bfloat16_bits(x), x.shape, np.uint16, "bf16 oracle batch")
+    nan = np.isnan(x)
+    expect(int(nan.sum()) > 100, "grader batch lost its NaN patterns")
+    exact_equal(got_bits[~nan], t[~nan], "vs torch")
+    exact_equal(got_bits[nan], np.full(int(nan.sum()), 0x7FC0, np.uint16), "NaN code (R4)")
     back = torch.from_numpy(t.view(np.int16).copy()).view(torch.bfloat16).to(torch.float32).numpy()
     got = sol.bfloat16_bits_to_float32(t.copy())
     keep = ~np.isnan(back)

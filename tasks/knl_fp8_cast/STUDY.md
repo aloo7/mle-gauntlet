@@ -22,7 +22,7 @@ The obvious versions each break on a rule that random data never exercises.
 * `nan_handling`: every NaN sign and payload gives `0x7F` (FP8) or `0x7FC0` (bfloat16), and its neighbours are unharmed.
 * `signed_zero`: `-0.0` and negative values that round to zero keep the sign in both formats.
 * `bf16_rounding`: tie to even, carries into the exponent and into infinity at the float32 maximum, subnormals kept, checked on all 65536 upper halves against six different low halves.
-* `torch_oracle_fp8`, `torch_oracle_bf16`: a second, independent implementation (torch's casts) agrees where its conventions match ours.
+* `torch_oracle_fp8`, `torch_oracle_bf16`: a second, independent implementation (torch's casts) agrees where its conventions match ours. NaN inputs are never compared with torch, because its NaN bits depend on the CPU path (scalar 0x7FC0, AVX2 vector 0xFFFF, AVX512-BF16 sign and payload kept); in the bfloat16 oracle batch they are checked against the R4 constant 0x7FC0 instead.
 * `layouts_and_types`: 0-d, empty, strided, negative-stride, Fortran, read-only and broadcast inputs, new outputs, untouched inputs, and a `TypeError` for every wrong dtype.
 * `speed_floor`: three million elements per function in half a second, which rules out a Python loop.
 

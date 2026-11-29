@@ -1,0 +1,9 @@
+id = "rag_rank_metrics"
+title = "cutoff metrics and reciprocal rank fusion"
+camp = "retrieval"
+topic = "Ranking and fusion"
+difficulty = "hard"
+expert_minutes = 45
+requires_gpu = false
+numeric = true
+exports = ["rank_metrics", "macro_metrics", "rrf"]

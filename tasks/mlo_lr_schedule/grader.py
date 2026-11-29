@@ -223,6 +223,8 @@ def degenerate_shapes(sol):
     same_bits(lr(sol, 0, 0.3, 1), 0.3, "total_steps = 1")
     same_bits(lr(sol, 1, 0.3, 1, 0, 0.25), 0.3 * 0.25, "after total_steps = 1")
     same_bits(lr(sol, 4, 0.3, 5, 4, 0.0), 0.3, "one cosine step after warmup")
+    for s in range(3):  # ratio 1 does not remove the ramp: R1 holds whatever the ratio
+        near(lr(sol, s, 0.123, 40, 3, 1.0, 4), exact_lr(s, 0.123, 40, 3, 1.0, 4), 1e-12, f"{s}")
     for s in range(3, 40):  # ratio 1: constant after warmup, no rounding drift
         same_bits(lr(sol, s, 0.123, 40, 3, 1.0, 4), 0.123, f"ratio 1, s={s}")
     for s in range(40, 43):
@@ -267,6 +269,20 @@ def invalid_arguments(sol):
     raises(ValueError, sol.WarmupCosine, sgd([0.1, 0.2]), 10, 0, [0.0, 0.1, 0.2])
     raises(ValueError, sol.WarmupCosine, sgd([0.1, 0.2]), 10, 0, [0.0, 2.0])
     lr(sol, 0, 0.1, 10, 10, 0.0, 99)  # d == 0: cycles is ignored, no error
+    # Every group counts, not just the first: a bad base rate or ratio later in the list.
+    for later in (0.0, -1.0, nan, inf):
+        raises(ValueError, sol.WarmupCosine, sgd([0.1, later]), 10, 0, 0.0, 1)
+        raises(ValueError, sol.WarmupCosine, sgd([0.1, 0.3, later]), 10, 2, [0.0, 0.1, 0.2], 2)
+    raises(ValueError, sol.WarmupCosine, sgd([0.1, 0.2]), 10, 0, [0.0, nan])
+    raises(ValueError, sol.WarmupCosine, sgd([0.1, 0.2]), 10, 0, [0.0, -0.5])
+    # d == 0 is valid for the constructor too, with any cycles (they are ignored)
+    for cycles in (1, 3):
+        o = sgd([0.5])
+        sch = sol.WarmupCosine(o, 6, 6, 0.1, cycles)
+        for k in range(9):
+            want = lr(sol, k, 0.5, 6, 6, 0.1, cycles)
+            same_bits(is_number(o.param_groups[0]["lr"]), want, f"d == 0 step {k}")
+            sch.step()
 
 
 @check(
@@ -364,12 +380,24 @@ def state_is_a_snapshot(sol):
         for x, y in zip(b.get_last_lr(), want[n], strict=True):
             same_bits(is_number(x), y, f"step {n} after the source dict was mutated")
         b.step()
-    one_group = sol.WarmupCosine(sgd([0.4]), 30, 4, 0.0, 2)
+    # A rejected state changes nothing, seen through the steps that follow and not only the
+    # cached rates. Every number of the target differs from the state's, so any field copied
+    # before the group count was compared shows up as a different trajectory.
+    opt_one, opt_ctl = sgd([0.4]), sgd([0.4])
+    one_group = sol.WarmupCosine(opt_one, 50, 3, 0.3, 3)
+    control = sol.WarmupCosine(opt_ctl, 50, 3, 0.3, 3)
+    for _ in range(11):
+        one_group.step()
+        control.step()
     raises(ValueError, one_group.load_state_dict, frozen)
-    expect(
-        one_group.last_step == 0 and one_group.get_last_lr() == [lr(sol, 0, 0.4, 30, 4, 0.0, 2)],
-        "a rejected state must change nothing",
-    )
+    expect(one_group.last_step == 11, "a rejected state must not move last_step")
+    for n in range(70):
+        same_bits(
+            is_number(opt_one.param_groups[0]["lr"]), opt_ctl.param_groups[0]["lr"], f"opt {n}"
+        )
+        same_bits(is_number(one_group.get_last_lr()[0]), control.get_last_lr()[0], f"step {n}")
+        one_group.step()
+        control.step()
 
 
 def _scramble(obj):
