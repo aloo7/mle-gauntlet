@@ -64,4 +64,4 @@ Adding names would have fixed the example and not the class. Added `src/gauntlet
 that is armed while a solution loads and while a check runs, and fails the solution on file access, code
 compilation, frame access and processes. The first version recursed (reading a frame is itself audited) and then
 refused honest code: `torch.no_grad` builds functions, `namedtuple` calls `exec`, a traceback reads source lines.
-Each exemption names one caller and has a test. Two grader gaps from the same review became three mutants.
+Each exemption names one caller and has a test. Three grader gaps from the same review became four mutants.

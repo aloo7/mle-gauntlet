@@ -1,3 +1,5 @@
+# MUTANT: torch noise for a sample depends on the epoch and index but not on the run's seed
+# WHY: Losses of two seeds still differ, because Python and NumPy noise carry the seed
 """Counter-based randomness: every random draw is a pure function of (seed, position).
 
 Nothing is carried between steps except the step counter, so a checkpoint is small and a resume

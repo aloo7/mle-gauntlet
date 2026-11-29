@@ -1,3 +1,5 @@
+# MUTANT: an "and" may follow a scale word, as in one lakh and five
+# WHY: People say it that way, and the grammar in the specification is narrower than speech
 """Separate lexical modes and integer paise accounting with exact rational intermediates."""
 
 import re

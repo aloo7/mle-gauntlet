@@ -457,6 +457,18 @@ def hostile_decimal_context(sol):
             )
 
 
+class _List(list):
+    """Not a plain list."""
+
+
+class _Tuple(tuple):
+    """Not a plain tuple."""
+
+
+class _Decimal(Decimal):
+    """Not a plain Decimal."""
+
+
 @check(req="R6,R7", proves="a malformed items path or wrong-form text disables just that path")
 def path_isolation(sol):
     one = Decimal(1)
@@ -481,6 +493,12 @@ def path_isolation(sol):
         ([(one, 1)], Decimal(0)),
         ([(one, one, one)], Decimal(0)),
         ([(one, one), (one, one, one)], Decimal(0)),
+        # "Plain lists, tuples and Decimals are required": a subclass of any of them is not plain.
+        (_List([(one, one)]), Decimal(0)),
+        ([_Tuple((one, one))], Decimal(0)),
+        ([(_Decimal(1), one)], Decimal(0)),
+        ([(one, _Decimal(1))], Decimal(0)),
+        ([(one, one)], _Decimal(0)),
     ]:
         report(sol, "1", "one", bad_lines, bad_tax, paths("1", "1"), "CONVERGED", "1")
     lines = [(one, one)]

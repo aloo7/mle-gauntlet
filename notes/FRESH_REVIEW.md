@@ -34,7 +34,7 @@ accuracy by its own fault). All 3 of its attempts to get past the screen succeed
 | 2 | major | `np.fromregex`, `logging.FileHandler`, `ndarray.dump` and `torch.save` read or write files | yes | audit hook on `open`; names refused by the screen where they have no other use |
 | 3 | major | `mlo_resume` R3: a torch noise stream that ignores the seed passes, because the check compared losses that mix three generators | yes | each generator and the dropout masks are checked alone; mutants `torch_noise_ignores_seed`, `dropout_ignores_seed` |
 | 4 | minor | `dat_inr_converge` R4: "and" after a scale word or at the start is accepted | yes | four malformed inputs added; mutant `and_after_a_scale` |
-| 5 | minor | `dat_inr_converge` R6: a list subclass as line items is not tested | yes | no change: the specification does not say how subclasses of the named types are treated, so a check would be a hidden requirement |
+| 5 | minor | `dat_inr_converge` R6: a list subclass as line items is not tested | yes | the specification says "plain lists, tuples and Decimals are required", and every saved solution reads it that way: cases added, mutant `subclasses_accepted` |
 | 6 | none | `knl_logsumexp`: its own solution missed the stated accuracy | yes | not a defect |
 
 Findings 1 and 2 show the limit of a list of forbidden names. The audit hook works from the other side: it sees

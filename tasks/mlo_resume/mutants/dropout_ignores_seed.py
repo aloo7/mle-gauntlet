@@ -1,3 +1,5 @@
+# MUTANT: dropout masks depend on the step but not on the run's seed
+# WHY: Masks differ from step to step and the data noise differs between seeds, so runs look independent
 """Counter-based randomness: every random draw is a pure function of (seed, position).
 
 Nothing is carried between steps except the step counter, so a checkpoint is small and a resume

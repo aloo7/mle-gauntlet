@@ -18,7 +18,7 @@ Removing commas can make a malformed amount look valid. Scaling or rounding befo
 * `rejects_ambiguity_and_extraneous_text` checks the two typed error classes and complete consumption of the input: unspaced and spaced hyphen ranges, choices in written amounts, near misses that are plain syntax errors (separators inside words, a hyphen not between digits, a sign error before a choice, an "and" that does not follow hundreds), and whitespace-only text.
 * `rounds_in_accounting_order` checks line-first half-up rounding and a separate tax on the rounded subtotal, including negative ties.
 * `hostile_decimal_context` checks exact parsing and recomputation under a caller context that traps rounding, including GST at 18 and at 12.5 (an exact half-paise tie) on a subtotal above 2**53.
-* `path_isolation` checks whole-path invalidation (including integer quantity, price or GST, and a line with three fields) and rejects numeric evidence in the words field and vice versa.
+* `path_isolation` checks whole-path invalidation (including integer quantity, price or GST, a line with three fields, and subclasses of list, tuple or Decimal, which are not plain) and rejects numeric evidence in the words field and vice versa.
 * `agreement_states` checks quorum, unequal amounts, ties and the identity of a unique dissenting path.
 
 ## Five likely questions
