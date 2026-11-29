@@ -144,7 +144,12 @@ def scrub(text: str) -> str:
     """Remove what identifies the machine or the account. Task content is left alone."""
     home = str(Path.home())
     text = text.replace(home, "/HOME").replace(Path.home().name, "USER")
-    text = re.sub(r"[\w.+-]+@[\w-]+\.[\w.]+", "EMAIL", text)
+    # In JSON text the n of "\n@torch.no_grad" belongs to the escape, not to an address.
+    text = re.sub(
+        r"(?:(?<=\\[nrt])|(?<![\\\w.+-]))[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,6}\b",
+        "EMAIL",
+        text,
+    )
     text = re.sub(
         r'("(?:session_id|uuid|thread_id|request_id|organization_id|account_id|apiKeySource)"'
         r'\s*:\s*")[^"]*"',
@@ -337,7 +342,9 @@ def attempt(cfg: Config, task: Task, k: int, out_dir: Path) -> dict[str, Any]:
     out_dir.mkdir(parents=True, exist_ok=True)
     stem = out_dir / f"attempt_{k}"
     # ASCII escapes keep the transcript exact and keep the repository free of non-ASCII dashes.
-    lines = [json.dumps(e, ensure_ascii=True) for e in events]
+    # The account's usage meter is nobody's business.
+    kept = [e for e in events if e.get("type") != "rate_limit_event"]
+    lines = [json.dumps(e, ensure_ascii=True) for e in kept]
     stem.with_suffix(".transcript.jsonl").write_text(
         scrub("\n".join(lines)) + "\n", encoding="utf-8"
     )

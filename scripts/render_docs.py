@@ -1,4 +1,4 @@
-"""Fill the generated blocks of README.md from results/*.json.
+"""Fill the generated blocks of README.md and EVIDENCE_REPORT.md from results/*.json.
 
 Usage: python scripts/render_docs.py          rewrite the blocks
        python scripts/render_docs.py --check  fail if a block is out of date (run by CI)
@@ -14,7 +14,6 @@ import re
 import sys
 import tomllib
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any
 
 from gauntlet.report import mutant_header
@@ -66,6 +65,11 @@ def headline() -> str:
     graded = sum(x["graded"] for x in auto.values())
     killed = sum(x["killed"] for x in auto.values())
     tot = v["totals"]
+    files = (ROOT / "tests" / "properties").glob("*.py")
+    given = sum(len(re.findall(r"^@given", f.read_text(encoding="utf-8"), re.M)) for f in files)
+    sweep = load("seed_sweep").values()
+    seeds = max(t["offsets"] for t in sweep)
+    sweep_fails = sum(len(t["failures"]) for t in sweep)
     rows = [
         ("Tasks", f"{tot['tasks']} in 7 camps", "`python -m gauntlet list`"),
         (
@@ -82,6 +86,16 @@ def headline() -> str:
             "Correct alternate solutions accepted",
             f"{tot['alternates']} of {tot['alternates']}",
             "`python -m gauntlet validate`",
+        ),
+        (
+            "Property tests (Hypothesis) in tests/properties",
+            f"{given}",
+            "`pytest tests/properties`",
+        ),
+        (
+            "Seeds swept per reference and alternate, failures",
+            f"{seeds} seeds, {sweep_fails} failures",
+            "`python scripts/seed_sweep.py --write`",
         ),
         (
             "Automatic one-token mutants killed",
@@ -110,10 +124,26 @@ def headline() -> str:
     )
 
 
+def hardest() -> str:
+    """The five tasks with the lowest pass@1, longest median time first among equals."""
+    out = ["| agent | task | pass@1 | attempts | median seconds |", "|---|---|---|---|---|"]
+    for cfg, d in load("difficulty").items():
+        rows = sorted(
+            d["tasks"].items(), key=lambda kv: (kv[1]["pass_at_1"], -kv[1]["median_wall_seconds"])
+        )
+        out += [
+            f"| {cfg} | {tid} | {v['pass_at_1']:.2f} | {v['attempts']} "
+            f"| {v['median_wall_seconds']:.0f} |"
+            for tid, v in rows[:5]
+        ]
+    return "\n".join(out)
+
+
 BLOCKS: dict[str, Callable[[], str]] = {
     "validate": validate_block,
     "tasks": task_table,
     "headline": headline,
+    "hardest": hardest,
 }
 
 
@@ -127,15 +157,20 @@ def render(text: str) -> str:
 
 
 def main() -> int:
-    path = ROOT / "README.md"
-    old = path.read_text(encoding="utf-8")
-    new = render(old)
-    if "--check" in sys.argv:
-        if old != new:
-            print("README.md is out of date: run python scripts/render_docs.py")
-        return int(old != new)
-    Path(path).write_text(new, encoding="utf-8")
-    return 0
+    stale = 0
+    for name in ("README.md", "EVIDENCE_REPORT.md"):
+        path = ROOT / name
+        if not path.exists():
+            continue
+        old = path.read_text(encoding="utf-8")
+        new = render(old)
+        if "--check" in sys.argv:
+            if old != new:
+                print(f"{name} is out of date: run python scripts/render_docs.py")
+                stale = 1
+        else:
+            path.write_text(new, encoding="utf-8")
+    return stale
 
 
 if __name__ == "__main__":

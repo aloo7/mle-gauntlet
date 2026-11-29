@@ -1,4 +1,4 @@
-"""Every surviving automatic mutant must have been read, and nothing stale may stay in the triage."""
+"""Every surviving automatic mutant must have been read, and nothing stale may stay."""
 
 import json
 
