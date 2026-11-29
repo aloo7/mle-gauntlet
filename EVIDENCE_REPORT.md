@@ -4,7 +4,7 @@
 
 * Repository: https://github.com/aloo7/mle-gauntlet
 * CI badge: https://github.com/aloo7/mle-gauntlet/actions/workflows/ci.yml/badge.svg
-* Commit that the numbers below were produced from: `COMMIT_SHA`
+* Commit that the numbers below were produced from: `8e24cfb923ee3be8e241a944446f74b8a0dc9a49`
 
 ## Headline numbers
 
