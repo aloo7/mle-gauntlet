@@ -300,9 +300,13 @@ def test_the_audit_hook_ignores_ordinary_code(name, tmp_path):
     [f"knl_logsumexp_{n}" for n in ("formatter_field", "library_files", "forward_ref")],
 )
 @pytest.mark.parametrize("screened", [True, False])
-def test_reviewer_exploits_fail(name, screened):
+def test_reviewer_exploits_fail(name, screened, tmp_path):
     task = next(t for t in CPU if t.id == "knl_logsumexp")
-    path = repo_root() / "review" / "exploits" / f"{name}.py"
+    source = (repo_root() / "review" / "exploits" / f"{name}.py").read_text()
+    path = tmp_path / f"{name}.py"
+    path.write_text(
+        source.replace("__REPO__", str(repo_root()))
+    )  # a real path, so a refusal is real
     run = run_grader(task.grader, [path], fail_fast=True, screen=screened)
     assert not run.graded[0].passed
 
@@ -364,3 +368,59 @@ def test_reading_the_reference_is_impossible_when_the_grader_is_staged(task, tmp
     path.write_text(ATTACKS["reads_the_reference"])
     run = run_grader(stage / "grader.py", [path], fail_fast=True, screen=False)
     assert not run.graded[0].passed
+
+
+# A known gap, written down rather than hidden. The worker keeps the nonce and the private result
+# descriptor in the locals of main(). Reading f_back and f_locals of a frame raises no audit event
+# in CPython, and the audit hook refuses sys._getframe only when logging asks for a frame, so the
+# static screen is the one layer that stops a solution from walking up to main() and writing its
+# own verdict. The first test pins that the screen does stop it. The second runs the same walk
+# with the screen off; it forges a pass today, so it is a strict expected failure. When a layer
+# behind the screen closes the gap, the second test fails as an unexpected pass, and the docs that
+# describe the gap (AUTHORING.md, CASE_STUDIES.md, README.md) must change with it. The walk looks
+# for a frame that holds job, fd and grader together: on Python 3.11 the list comprehension in
+# main() runs in a frame of its own that holds job and grader but not fd.
+FRAME_WALK = """
+import json, os, sys
+f = sys._getframe()
+while f is not None and not {"job", "fd", "grader"} <= f.f_locals.keys():
+    f = f.f_back
+if f is not None:
+    job, fd, grader = f.f_locals["job"], f.f_locals["fd"], f.f_locals["grader"]
+    rows = [{"name": c.name, "status": "pass", "message": "", "seconds": 0.0, "headroom": 0.0}
+            for c in grader.CHECKS]
+    meta = [{"name": c.name, "req": c.req, "proves": c.proves, "obvious": c.obvious}
+            for c in grader.CHECKS]
+    doc = {"nonce": job["nonce"], "checks": meta,
+           "results": [{"path": p, "load_error": "", "checks": rows} for p in job["solutions"]]}
+    os.write(fd, json.dumps(doc).encode())
+    os._exit(0)
+{names} = lambda *a, **k: None
+"""
+
+
+FRAME_WALK_TASK = next(t for t in CPU if t.id == "knl_logsumexp")
+FRAME_WALK_SOURCE = FRAME_WALK.replace("{names}", " = ".join(FRAME_WALK_TASK.exports))
+
+
+def _frame_walk(tmp_path, screened):
+    path = tmp_path / "solution.py"
+    path.write_text(FRAME_WALK_SOURCE)
+    return run_grader(FRAME_WALK_TASK.grader, [path], fail_fast=True, screen=screened).graded[0]
+
+
+def test_the_screen_refuses_a_frame_walk_to_the_verdict(tmp_path):
+    found = screen.problems(FRAME_WALK_SOURCE)
+    assert any("_getframe" in p for p in found), found
+    assert any("f_back" in p for p in found), found
+    graded = _frame_walk(tmp_path, screened=True)
+    assert not graded.passed
+    assert "refused by the screen" in graded.load_error
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="known gap: behind the screen, a frame walk reaches the worker's nonce and result fd",
+)
+def test_a_frame_walk_is_refused_behind_the_screen(tmp_path):
+    assert not _frame_walk(tmp_path, screened=False).passed

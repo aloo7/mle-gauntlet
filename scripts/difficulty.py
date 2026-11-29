@@ -31,6 +31,12 @@ def config(row: dict[str, Any]) -> str:
     return " ".join(x for x in (row["agent"], row["model"], row["effort"]) if x)
 
 
+def label(cfg: str) -> str:
+    """'claude claude-opus-5-5 high' -> 'claude-opus-5-5 (Claude Code, high effort)'."""
+    agent, model, effort = cfg.split(" ")
+    return f"{model} ({'Claude Code' if agent == 'claude' else 'Codex'}, {effort} effort)"
+
+
 def summarise(rows: list[dict[str, Any]]) -> dict[str, Any]:
     by: dict[str, dict[str, list[dict[str, Any]]]] = defaultdict(lambda: defaultdict(list))
     for r in rows:
@@ -88,7 +94,7 @@ def excluded_attempts(base: Path) -> list[str]:
         r = json.loads(p.read_text(encoding="utf-8"))
         kind = p.name.split("_")[0]
         done = ("yes" if r["grade"]["passed"] else "no") if kind == "stale" else "no answer"
-        out.append(f"| {config(r)} | {r['task']} | {why[kind]} | {done} |")
+        out.append(f"| {label(config(r))} | {r['task']} | {why[kind]} | {done} |")
     return out
 
 
@@ -108,14 +114,14 @@ def render(data: dict[str, Any], notes: str, excluded: list[str]) -> str:
     for cfg, d in data.items():
         cost = "not reported" if d["cost_usd_reported"] is None else f"{d['cost_usd_reported']} USD"
         out.append(
-            f"| {cfg} | {d['attempts']} | {d['passes']} | {d['mean_pass_at_1']:.2f} "
+            f"| {label(cfg)} | {d['attempts']} | {d['passes']} | {d['mean_pass_at_1']:.2f} "
             f"| {d['tasks_easy']} | {d['tasks_mixed']} | {d['tasks_hard']} "
             f"| {d['wall_hours']} | {cost} |"
         )
     for cfg, d in data.items():
         out += [
             "",
-            f"## {cfg}",
+            f"## {label(cfg)}",
             "",
             "| task | pass@1 | passes | 95% interval | calibration | checks failed (times) |"
             " median seconds |",

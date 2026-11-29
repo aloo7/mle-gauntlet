@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="682" viewBox="0 0 720 682" role="img" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
+<title>All 295 of 295 planted bugs are killed</title>
+<desc>Planted bugs per task, 26 tasks. 281 of 295 get past every check marked obvious and are caught only by a deeper check.</desc>
+<rect width="720" height="682" rx="6" fill="#ffffff"/>
+<text x="16" y="28" font-size="16" fill="#1f2328" text-anchor="start" font-weight="600">All 295 of 295 planted bugs are killed</text>
+<text x="16" y="48" font-size="12" fill="#59636e" text-anchor="start" font-weight="400">281 of them get past every obvious check and only a deeper check catches them</text>
+<rect x="16" y="63" width="10" height="10" rx="2" fill="#2F6FB0"/>
+<text x="31" y="72" font-size="12" fill="#59636e" text-anchor="start" font-weight="400">caught only by a deeper check</text>
+<rect x="244.4" y="63" width="10" height="10" rx="2" fill="#94a3b8"/>
+<text x="259.4" y="72" font-size="12" fill="#59636e" text-anchor="start" font-weight="400">an obvious check catches it too</text>
+<line x1="160" y1="86" x2="160" y2="638" stroke="#e5e9ef" stroke-width="1" stroke-linecap="round"/>
+<text x="160" y="654" font-size="11" fill="#59636e" text-anchor="middle" font-weight="400">0</text>
+<line x1="278.1" y1="86" x2="278.1" y2="638" stroke="#e5e9ef" stroke-width="1" stroke-linecap="round"/>
+<text x="278.1" y="654" font-size="11" fill="#59636e" text-anchor="middle" font-weight="400">5</text>
+<line x1="396.2" y1="86" x2="396.2" y2="638" stroke="#e5e9ef" stroke-width="1" stroke-linecap="round"/>
+<text x="396.2" y="654" font-size="11" fill="#59636e" text-anchor="middle" font-weight="400">10</text>
+<line x1="514.3" y1="86" x2="514.3" y2="638" stroke="#e5e9ef" stroke-width="1" stroke-linecap="round"/>
+<text x="514.3" y="654" font-size="11" fill="#59636e" text-anchor="middle" font-weight="400">15</text>
+<line x1="632.4" y1="86" x2="632.4" y2="638" stroke="#e5e9ef" stroke-width="1" stroke-linecap="round"/>
+<text x="632.4" y="654" font-size="11" fill="#59636e" text-anchor="middle" font-weight="400">20</text>
+<text x="408" y="674" font-size="11" fill="#59636e" text-anchor="middle" font-weight="400">planted bugs (mutants) per task</text>
+<text x="150" y="106" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">cmp_gptq</text>
+<rect x="160" y="96" width="257.8" height="13" rx="0" fill="#2F6FB0"/>
+<rect x="459" y="96" width="8" height="13" rx="4" fill="#94a3b8"/>
+<rect x="419.8" y="96" width="43.2" height="13" rx="0" fill="#94a3b8"/>
+<text x="473" y="106" font-size="11" fill="#59636e" text-anchor="start" font-weight="400">13/13</text>
+<text x="150" y="127" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">cmp_int8</text>
+<rect x="388.2" y="117" width="8" height="13" rx="4" fill="#2F6FB0"/>
+<rect x="160" y="117" width="232.2" height="13" rx="0" fill="#2F6FB0"/>
+<text x="402.2" y="127" font-size="11" fill="#59636e" text-anchor="start" font-weight="400">10/10</text>
+<text x="150" y="148" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">cmp_lora</text>
+<rect x="459" y="138" width="8" height="13" rx="4" fill="#2F6FB0"/>
+<rect x="160" y="138" width="303" height="13" rx="0" fill="#2F6FB0"/>
+<text x="473" y="148" font-size="11" fill="#59636e" text-anchor="start" font-weight="400">13/13</text>
+<text x="150" y="169" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">dat_inr_converge</text>
+<rect x="648" y="159" width="8" height="13" rx="4" fill="#2F6FB0"/>
+<rect x="160" y="159" width="492" height="13" rx="0" fill="#2F6FB0"/>
+<text x="662" y="169" font-size="11" fill="#59636e" text-anchor="start" font-weight="400">21/21</text>
+<text x="150" y="190" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">dat_leakage</text>
+<rect x="435.4" y="180" width="8" height="13" rx="4" fill="#2F6FB0"/>
+<rect x="160" y="180" width="279.4" height="13" rx="0" fill="#2F6FB0"/>
+<text x="449.4" y="190" font-size="11" fill="#59636e" text-anchor="start" font-weight="400">12/12</text>
+<text x="150" y="211" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">dat_minhash</text>
+<rect x="411.8" y="201" width="8" height="13" rx="4" fill="#2F6FB0"/>
+<rect x="160" y="201" width="255.8" height="13" rx="0" fill="#2F6FB0"/>
+<text x="425.8" y="211" font-size="11" fill="#59636e" text-anchor="start" font-weight="400">11/11</text>
+<text x="150" y="232" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">evl_calibration</text>
+<rect x="411.8" y="222" width="8" height="13" rx="4" fill="#2F6FB0"/>
+<rect x="160" y="222" width="255.8" height="13" rx="0" fill="#2F6FB0"/>
+<text x="425.8" y="232" font-size="11" fill="#59636e" text-anchor="start" font-weight="400">11/11</text>
+<text x="150" y="253" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">evl_judge_agreement</text>
+<rect x="160" y="243" width="163.3" height="13" rx="0" fill="#2F6FB0"/>
+<rect x="341" y="243" width="8" height="13" rx="4" fill="#94a3b8"/>
+<rect x="325.3" y="243" width="19.6" height="13" rx="0" fill="#94a3b8"/>
+<text x="355" y="253" font-size="11" fill="#59636e" text-anchor="start" font-weight="400">8/8</text>
+<text x="150" y="274" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">evl_pass_at_k</text>
+<rect x="341" y="264" width="8" height="13" rx="4" fill="#2F6FB0"/>
+<rect x="160" y="264" width="185" height="13" rx="0" fill="#2F6FB0"/>
+<text x="355" y="274" font-size="11" fill="#59636e" text-anchor="start" font-weight="400">8/8</text>
+<text x="150" y="295" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">inf_kv_cache</text>
+<rect x="411.8" y="285" width="8" height="13" rx="4" fill="#2F6FB0"/>
+<rect x="160" y="285" width="255.8" height="13" rx="0" fill="#2F6FB0"/>
+<text x="425.8" y="295" font-size="11" fill="#59636e" text-anchor="start" font-weight="400">11/11</text>
+<text x="150" y="316" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">inf_paged_kv</text>
+<rect x="364.6" y="306" width="8" height="13" rx="4" fill="#2F6FB0"/>
+<rect x="160" y="306" width="208.6" height="13" rx="0" fill="#2F6FB0"/>
+<text x="378.6" y="316" font-size="11" fill="#59636e" text-anchor="start" font-weight="400">9/9</text>
+<text x="150" y="337" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">inf_sampling</text>
+<rect x="388.2" y="327" width="8" height="13" rx="4" fill="#2F6FB0"/>
+<rect x="160" y="327" width="232.2" height="13" rx="0" fill="#2F6FB0"/>
+<text x="402.2" y="337" font-size="11" fill="#59636e" text-anchor="start" font-weight="400">10/10</text>
+<text x="150" y="358" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">inf_spec_decode</text>
+<rect x="364.6" y="348" width="8" height="13" rx="4" fill="#2F6FB0"/>
+<rect x="160" y="348" width="208.6" height="13" rx="0" fill="#2F6FB0"/>
+<text x="378.6" y="358" font-size="11" fill="#59636e" text-anchor="start" font-weight="400">9/9</text>
+<text x="150" y="379" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">knl_ce_memory</text>
+<rect x="411.8" y="369" width="8" height="13" rx="4" fill="#2F6FB0"/>
+<rect x="160" y="369" width="255.8" height="13" rx="0" fill="#2F6FB0"/>
+<text x="425.8" y="379" font-size="11" fill="#59636e" text-anchor="start" font-weight="400">11/11</text>
+<text x="150" y="400" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">knl_fp8_cast</text>
+<rect x="160" y="390" width="210.6" height="13" rx="0" fill="#2F6FB0"/>
+<rect x="388.2" y="390" width="8" height="13" rx="4" fill="#94a3b8"/>
+<rect x="372.6" y="390" width="19.6" height="13" rx="0" fill="#94a3b8"/>
+<text x="402.2" y="400" font-size="11" fill="#59636e" text-anchor="start" font-weight="400">10/10</text>
+<text x="150" y="421" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">knl_logsumexp</text>
+<rect x="160" y="411" width="375.9" height="13" rx="0" fill="#2F6FB0"/>
+<rect x="553.5" y="411" width="8" height="13" rx="4" fill="#94a3b8"/>
+<rect x="537.9" y="411" width="19.6" height="13" rx="0" fill="#94a3b8"/>
+<text x="567.5" y="421" font-size="11" fill="#59636e" text-anchor="start" font-weight="400">17/17</text>
+<text x="150" y="442" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">knl_online_softmax</text>
+<rect x="160" y="432" width="163.3" height="13" rx="0" fill="#2F6FB0"/>
+<rect x="364.6" y="432" width="8" height="13" rx="4" fill="#94a3b8"/>
+<rect x="325.3" y="432" width="43.2" height="13" rx="0" fill="#94a3b8"/>
+<text x="378.6" y="442" font-size="11" fill="#59636e" text-anchor="start" font-weight="400">9/9</text>
+<text x="150" y="463" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">knl_topk_throughput</text>
+<rect x="364.6" y="453" width="8" height="13" rx="4" fill="#2F6FB0"/>
+<rect x="160" y="453" width="208.6" height="13" rx="0" fill="#2F6FB0"/>
+<text x="378.6" y="463" font-size="11" fill="#59636e" text-anchor="start" font-weight="400">9/9</text>
+<text x="150" y="484" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">knl_triton_softmax</text>
+<rect x="160" y="474" width="210.6" height="13" rx="0" fill="#2F6FB0"/>
+<rect x="411.8" y="474" width="8" height="13" rx="4" fill="#94a3b8"/>
+<rect x="372.6" y="474" width="43.2" height="13" rx="0" fill="#94a3b8"/>
+<text x="425.8" y="484" font-size="11" fill="#59636e" text-anchor="start" font-weight="400">11/11</text>
+<text x="150" y="505" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">mlo_grad_accum</text>
+<rect x="160" y="495" width="257.8" height="13" rx="0" fill="#2F6FB0"/>
+<rect x="435.4" y="495" width="8" height="13" rx="4" fill="#94a3b8"/>
+<rect x="419.8" y="495" width="19.6" height="13" rx="0" fill="#94a3b8"/>
+<text x="449.4" y="505" font-size="11" fill="#59636e" text-anchor="start" font-weight="400">12/12</text>
+<text x="150" y="526" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">mlo_loss_scaling</text>
+<rect x="160" y="516" width="187" height="13" rx="0" fill="#2F6FB0"/>
+<rect x="364.6" y="516" width="8" height="13" rx="4" fill="#94a3b8"/>
+<rect x="349" y="516" width="19.6" height="13" rx="0" fill="#94a3b8"/>
+<text x="378.6" y="526" font-size="11" fill="#59636e" text-anchor="start" font-weight="400">9/9</text>
+<text x="150" y="547" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">mlo_lr_schedule</text>
+<rect x="482.7" y="537" width="8" height="13" rx="4" fill="#2F6FB0"/>
+<rect x="160" y="537" width="326.7" height="13" rx="0" fill="#2F6FB0"/>
+<text x="496.7" y="547" font-size="11" fill="#59636e" text-anchor="start" font-weight="400">14/14</text>
+<text x="150" y="568" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">mlo_resume</text>
+<rect x="160" y="558" width="305" height="13" rx="0" fill="#2F6FB0"/>
+<rect x="482.7" y="558" width="8" height="13" rx="4" fill="#94a3b8"/>
+<rect x="467" y="558" width="19.6" height="13" rx="0" fill="#94a3b8"/>
+<text x="496.7" y="568" font-size="11" fill="#59636e" text-anchor="start" font-weight="400">14/14</text>
+<text x="150" y="589" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">rag_bm25</text>
+<rect x="160" y="579" width="163.3" height="13" rx="0" fill="#2F6FB0"/>
+<rect x="341" y="579" width="8" height="13" rx="4" fill="#94a3b8"/>
+<rect x="325.3" y="579" width="19.6" height="13" rx="0" fill="#94a3b8"/>
+<text x="355" y="589" font-size="11" fill="#59636e" text-anchor="start" font-weight="400">8/8</text>
+<text x="150" y="610" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">rag_eval_harness</text>
+<rect x="459" y="600" width="8" height="13" rx="4" fill="#2F6FB0"/>
+<rect x="160" y="600" width="303" height="13" rx="0" fill="#2F6FB0"/>
+<text x="473" y="610" font-size="11" fill="#59636e" text-anchor="start" font-weight="400">13/13</text>
+<text x="150" y="631" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">rag_rank_metrics</text>
+<rect x="160" y="621" width="257.8" height="13" rx="0" fill="#2F6FB0"/>
+<rect x="435.4" y="621" width="8" height="13" rx="4" fill="#94a3b8"/>
+<rect x="419.8" y="621" width="19.6" height="13" rx="0" fill="#94a3b8"/>
+<text x="449.4" y="631" font-size="11" fill="#59636e" text-anchor="start" font-weight="400">12/12</text>
+<line x1="160" y1="86" x2="160" y2="638" stroke="#d1d9e0" stroke-width="1" stroke-linecap="round"/>
+</svg>

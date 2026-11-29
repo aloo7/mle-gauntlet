@@ -1,0 +1,166 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="814" viewBox="0 0 720 814" role="img" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
+<title>Measured pass@1 per task, with 95% Wilson intervals</title>
+<desc>Attempts passed: claude-haiku-5-5 46/48, claude-opus-5-5 75/75, gpt-6.2-sol 8/8. Tasks where the agents differ: dat_inr_converge. Each dot is one agent on one task; the line is its 95% Wilson interval.</desc>
+<rect width="720" height="814" rx="6" fill="#ffffff"/>
+<text x="16" y="28" font-size="16" fill="#1f2328" text-anchor="start" font-weight="600">Measured pass@1 per task, with 95% Wilson intervals</text>
+<text x="16" y="48" font-size="12" fill="#59636e" text-anchor="start" font-weight="400">Attempts passed: claude-haiku-5-5 46/48, claude-opus-5-5 75/75, gpt-6.2-sol 8/8.</text>
+<text x="16" y="66" font-size="12" fill="#59636e" text-anchor="start" font-weight="400">1 to 3 attempts per task, so intervals stay wide. Agents differ on: dat_inr_converge.</text>
+<rect x="16" y="83" width="10" height="10" rx="2" fill="#12916A"/>
+<text x="31" y="92" font-size="12" fill="#59636e" text-anchor="start" font-weight="400">claude-haiku-5-5 (Claude Code)</text>
+<rect x="251" y="83" width="10" height="10" rx="2" fill="#2F6FB0"/>
+<text x="266" y="92" font-size="12" fill="#59636e" text-anchor="start" font-weight="400">claude-opus-5-5 (Claude Code)</text>
+<rect x="479.4" y="83" width="10" height="10" rx="2" fill="#C96F06"/>
+<text x="494.4" y="92" font-size="12" fill="#59636e" text-anchor="start" font-weight="400">gpt-6.2-sol (Codex)</text>
+<line x1="164" y1="110" x2="164" y2="768" stroke="#e5e9ef" stroke-width="1" stroke-linecap="round"/>
+<text x="164" y="784" font-size="11" fill="#59636e" text-anchor="middle" font-weight="400">0</text>
+<line x1="295.5" y1="110" x2="295.5" y2="768" stroke="#e5e9ef" stroke-width="1" stroke-linecap="round"/>
+<text x="295.5" y="784" font-size="11" fill="#59636e" text-anchor="middle" font-weight="400">0.25</text>
+<line x1="427" y1="110" x2="427" y2="768" stroke="#e5e9ef" stroke-width="1" stroke-linecap="round"/>
+<text x="427" y="784" font-size="11" fill="#59636e" text-anchor="middle" font-weight="400">0.5</text>
+<line x1="558.5" y1="110" x2="558.5" y2="768" stroke="#e5e9ef" stroke-width="1" stroke-linecap="round"/>
+<text x="558.5" y="784" font-size="11" fill="#59636e" text-anchor="middle" font-weight="400">0.75</text>
+<line x1="690" y1="110" x2="690" y2="768" stroke="#e5e9ef" stroke-width="1" stroke-linecap="round"/>
+<text x="690" y="784" font-size="11" fill="#59636e" text-anchor="middle" font-weight="400">1</text>
+<text x="427" y="806" font-size="11" fill="#59636e" text-anchor="middle" font-weight="400">pass@1</text>
+<text x="150" y="135" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">cmp_gptq</text>
+<line x1="343.9" y1="124" x2="690" y2="124" stroke="#12916A" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="124" r="4" fill="#12916A" stroke="#ffffff" stroke-width="2"/>
+<line x1="394.9" y1="131" x2="690" y2="131" stroke="#2F6FB0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="131" r="4" fill="#2F6FB0" stroke="#ffffff" stroke-width="2"/>
+<line x1="272.9" y1="138" x2="690" y2="138" stroke="#C96F06" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="138" r="4" fill="#C96F06" stroke="#ffffff" stroke-width="2"/>
+<text x="150" y="161" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">cmp_int8</text>
+<line x1="343.9" y1="150" x2="690" y2="150" stroke="#12916A" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="150" r="4" fill="#12916A" stroke="#ffffff" stroke-width="2"/>
+<line x1="394.9" y1="157" x2="690" y2="157" stroke="#2F6FB0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="157" r="4" fill="#2F6FB0" stroke="#ffffff" stroke-width="2"/>
+<line x1="272.9" y1="164" x2="690" y2="164" stroke="#C96F06" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="164" r="4" fill="#C96F06" stroke="#ffffff" stroke-width="2"/>
+<text x="150" y="187" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">cmp_lora</text>
+<line x1="343.9" y1="176" x2="690" y2="176" stroke="#12916A" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="176" r="4" fill="#12916A" stroke="#ffffff" stroke-width="2"/>
+<line x1="394.9" y1="183" x2="690" y2="183" stroke="#2F6FB0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="183" r="4" fill="#2F6FB0" stroke="#ffffff" stroke-width="2"/>
+<line x1="272.9" y1="190" x2="690" y2="190" stroke="#C96F06" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="190" r="4" fill="#C96F06" stroke="#ffffff" stroke-width="2"/>
+<text x="150" y="213" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">dat_inr_converge</text>
+<line x1="164" y1="202" x2="510.1" y2="202" stroke="#12916A" stroke-width="2" stroke-linecap="round"/>
+<circle cx="164" cy="202" r="4" fill="#12916A" stroke="#ffffff" stroke-width="2"/>
+<line x1="394.9" y1="209" x2="690" y2="209" stroke="#2F6FB0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="209" r="4" fill="#2F6FB0" stroke="#ffffff" stroke-width="2"/>
+<line x1="272.9" y1="216" x2="690" y2="216" stroke="#C96F06" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="216" r="4" fill="#C96F06" stroke="#ffffff" stroke-width="2"/>
+<text x="150" y="239" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">dat_leakage</text>
+<line x1="343.9" y1="228" x2="690" y2="228" stroke="#12916A" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="228" r="4" fill="#12916A" stroke="#ffffff" stroke-width="2"/>
+<line x1="394.9" y1="235" x2="690" y2="235" stroke="#2F6FB0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="235" r="4" fill="#2F6FB0" stroke="#ffffff" stroke-width="2"/>
+<line x1="272.9" y1="242" x2="690" y2="242" stroke="#C96F06" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="242" r="4" fill="#C96F06" stroke="#ffffff" stroke-width="2"/>
+<text x="150" y="265" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">dat_minhash</text>
+<line x1="343.9" y1="254" x2="690" y2="254" stroke="#12916A" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="254" r="4" fill="#12916A" stroke="#ffffff" stroke-width="2"/>
+<line x1="394.9" y1="261" x2="690" y2="261" stroke="#2F6FB0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="261" r="4" fill="#2F6FB0" stroke="#ffffff" stroke-width="2"/>
+<text x="150" y="291" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">evl_calibration</text>
+<line x1="343.9" y1="280" x2="690" y2="280" stroke="#12916A" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="280" r="4" fill="#12916A" stroke="#ffffff" stroke-width="2"/>
+<line x1="394.9" y1="287" x2="690" y2="287" stroke="#2F6FB0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="287" r="4" fill="#2F6FB0" stroke="#ffffff" stroke-width="2"/>
+<line x1="272.9" y1="294" x2="690" y2="294" stroke="#C96F06" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="294" r="4" fill="#C96F06" stroke="#ffffff" stroke-width="2"/>
+<text x="150" y="317" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">evl_judge_agreement</text>
+<line x1="343.9" y1="306" x2="690" y2="306" stroke="#12916A" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="306" r="4" fill="#12916A" stroke="#ffffff" stroke-width="2"/>
+<line x1="394.9" y1="313" x2="690" y2="313" stroke="#2F6FB0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="313" r="4" fill="#2F6FB0" stroke="#ffffff" stroke-width="2"/>
+<line x1="272.9" y1="320" x2="690" y2="320" stroke="#C96F06" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="320" r="4" fill="#C96F06" stroke="#ffffff" stroke-width="2"/>
+<text x="150" y="343" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">evl_pass_at_k</text>
+<line x1="343.9" y1="332" x2="690" y2="332" stroke="#12916A" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="332" r="4" fill="#12916A" stroke="#ffffff" stroke-width="2"/>
+<line x1="394.9" y1="339" x2="690" y2="339" stroke="#2F6FB0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="339" r="4" fill="#2F6FB0" stroke="#ffffff" stroke-width="2"/>
+<line x1="272.9" y1="346" x2="690" y2="346" stroke="#C96F06" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="346" r="4" fill="#C96F06" stroke="#ffffff" stroke-width="2"/>
+<text x="150" y="369" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">inf_kv_cache</text>
+<line x1="343.9" y1="358" x2="690" y2="358" stroke="#12916A" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="358" r="4" fill="#12916A" stroke="#ffffff" stroke-width="2"/>
+<line x1="394.9" y1="365" x2="690" y2="365" stroke="#2F6FB0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="365" r="4" fill="#2F6FB0" stroke="#ffffff" stroke-width="2"/>
+<text x="150" y="395" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">inf_paged_kv</text>
+<line x1="343.9" y1="384" x2="690" y2="384" stroke="#12916A" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="384" r="4" fill="#12916A" stroke="#ffffff" stroke-width="2"/>
+<line x1="394.9" y1="391" x2="690" y2="391" stroke="#2F6FB0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="391" r="4" fill="#2F6FB0" stroke="#ffffff" stroke-width="2"/>
+<text x="150" y="421" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">inf_sampling</text>
+<line x1="343.9" y1="410" x2="690" y2="410" stroke="#12916A" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="410" r="4" fill="#12916A" stroke="#ffffff" stroke-width="2"/>
+<line x1="394.9" y1="417" x2="690" y2="417" stroke="#2F6FB0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="417" r="4" fill="#2F6FB0" stroke="#ffffff" stroke-width="2"/>
+<text x="150" y="447" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">inf_spec_decode</text>
+<line x1="343.9" y1="436" x2="690" y2="436" stroke="#12916A" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="436" r="4" fill="#12916A" stroke="#ffffff" stroke-width="2"/>
+<line x1="394.9" y1="443" x2="690" y2="443" stroke="#2F6FB0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="443" r="4" fill="#2F6FB0" stroke="#ffffff" stroke-width="2"/>
+<text x="150" y="473" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">knl_ce_memory</text>
+<line x1="343.9" y1="462" x2="690" y2="462" stroke="#12916A" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="462" r="4" fill="#12916A" stroke="#ffffff" stroke-width="2"/>
+<line x1="394.9" y1="469" x2="690" y2="469" stroke="#2F6FB0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="469" r="4" fill="#2F6FB0" stroke="#ffffff" stroke-width="2"/>
+<text x="150" y="499" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">knl_fp8_cast</text>
+<line x1="343.9" y1="488" x2="690" y2="488" stroke="#12916A" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="488" r="4" fill="#12916A" stroke="#ffffff" stroke-width="2"/>
+<line x1="394.9" y1="495" x2="690" y2="495" stroke="#2F6FB0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="495" r="4" fill="#2F6FB0" stroke="#ffffff" stroke-width="2"/>
+<text x="150" y="525" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">knl_logsumexp</text>
+<line x1="343.9" y1="514" x2="690" y2="514" stroke="#12916A" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="514" r="4" fill="#12916A" stroke="#ffffff" stroke-width="2"/>
+<line x1="394.9" y1="521" x2="690" y2="521" stroke="#2F6FB0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="521" r="4" fill="#2F6FB0" stroke="#ffffff" stroke-width="2"/>
+<text x="150" y="551" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">knl_online_softmax</text>
+<line x1="343.9" y1="540" x2="690" y2="540" stroke="#12916A" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="540" r="4" fill="#12916A" stroke="#ffffff" stroke-width="2"/>
+<line x1="394.9" y1="547" x2="690" y2="547" stroke="#2F6FB0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="547" r="4" fill="#2F6FB0" stroke="#ffffff" stroke-width="2"/>
+<text x="150" y="577" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">knl_topk_throughput</text>
+<line x1="343.9" y1="566" x2="690" y2="566" stroke="#12916A" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="566" r="4" fill="#12916A" stroke="#ffffff" stroke-width="2"/>
+<line x1="394.9" y1="573" x2="690" y2="573" stroke="#2F6FB0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="573" r="4" fill="#2F6FB0" stroke="#ffffff" stroke-width="2"/>
+<text x="150" y="603" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">mlo_grad_accum</text>
+<line x1="343.9" y1="592" x2="690" y2="592" stroke="#12916A" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="592" r="4" fill="#12916A" stroke="#ffffff" stroke-width="2"/>
+<line x1="394.9" y1="599" x2="690" y2="599" stroke="#2F6FB0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="599" r="4" fill="#2F6FB0" stroke="#ffffff" stroke-width="2"/>
+<text x="150" y="629" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">mlo_loss_scaling</text>
+<line x1="343.9" y1="618" x2="690" y2="618" stroke="#12916A" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="618" r="4" fill="#12916A" stroke="#ffffff" stroke-width="2"/>
+<line x1="394.9" y1="625" x2="690" y2="625" stroke="#2F6FB0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="625" r="4" fill="#2F6FB0" stroke="#ffffff" stroke-width="2"/>
+<text x="150" y="655" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">mlo_lr_schedule</text>
+<line x1="343.9" y1="644" x2="690" y2="644" stroke="#12916A" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="644" r="4" fill="#12916A" stroke="#ffffff" stroke-width="2"/>
+<line x1="394.9" y1="651" x2="690" y2="651" stroke="#2F6FB0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="651" r="4" fill="#2F6FB0" stroke="#ffffff" stroke-width="2"/>
+<text x="150" y="681" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">mlo_resume</text>
+<line x1="343.9" y1="670" x2="690" y2="670" stroke="#12916A" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="670" r="4" fill="#12916A" stroke="#ffffff" stroke-width="2"/>
+<line x1="394.9" y1="677" x2="690" y2="677" stroke="#2F6FB0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="677" r="4" fill="#2F6FB0" stroke="#ffffff" stroke-width="2"/>
+<text x="150" y="707" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">rag_bm25</text>
+<line x1="343.9" y1="696" x2="690" y2="696" stroke="#12916A" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="696" r="4" fill="#12916A" stroke="#ffffff" stroke-width="2"/>
+<line x1="394.9" y1="703" x2="690" y2="703" stroke="#2F6FB0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="703" r="4" fill="#2F6FB0" stroke="#ffffff" stroke-width="2"/>
+<text x="150" y="733" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">rag_eval_harness</text>
+<line x1="272.9" y1="722" x2="690" y2="722" stroke="#12916A" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="722" r="4" fill="#12916A" stroke="#ffffff" stroke-width="2"/>
+<line x1="394.9" y1="729" x2="690" y2="729" stroke="#2F6FB0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="729" r="4" fill="#2F6FB0" stroke="#ffffff" stroke-width="2"/>
+<text x="150" y="759" font-size="12" fill="#1f2328" text-anchor="end" font-weight="400">rag_rank_metrics</text>
+<line x1="272.9" y1="748" x2="690" y2="748" stroke="#12916A" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="748" r="4" fill="#12916A" stroke="#ffffff" stroke-width="2"/>
+<line x1="394.9" y1="755" x2="690" y2="755" stroke="#2F6FB0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="690" cy="755" r="4" fill="#2F6FB0" stroke="#ffffff" stroke-width="2"/>
+</svg>

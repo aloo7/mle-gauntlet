@@ -92,6 +92,7 @@ def validate_json(reports: list[TaskReport], wall_s: float) -> dict[str, Any]:
                 "mutants": len(r.mutants),
                 "killed": len(r.killed),
                 "alternates": len(r.alternates),
+                "alternates_accepted": sum(a.passed for a in r.alternates),
                 "mutants_passing_obvious_check": sum(
                     not (obvious & set(m.failed_checks)) for m in r.mutants
                 ),
@@ -105,12 +106,14 @@ def validate_json(reports: list[TaskReport], wall_s: float) -> dict[str, Any]:
         "wall_seconds": round(wall_s, 1),
         "totals": {
             "tasks": len(tasks),
+            "camps": len({t["camp"] for t in tasks}),
             "validated": len(ran),
             "skipped": len(tasks) - len(ran),
             "checks": sum(t["checks"] for t in ran),
             "mutants": sum(t["mutants"] for t in ran),
             "killed": sum(t["killed"] for t in ran),
             "alternates": sum(t["alternates"] for t in ran),
+            "alternates_accepted": sum(t["alternates_accepted"] for t in ran),
             "mutants_passing_obvious_check": sum(t["mutants_passing_obvious_check"] for t in ran),
         },
         "tasks": tasks,

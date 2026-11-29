@@ -1,30 +1,30 @@
 task                  camp         checks  reference starter  alternates mutants killed    sec  verdict
 -------------------------------------------------------------------------------------------------------
-cmp_gptq              compression      14  pass      fails    2/2 pass   13/13             8.8  OK
-cmp_int8              compression      15  pass      fails    1/1 pass   10/10             4.4  OK
-cmp_lora              compression      14  pass      fails    2/2 pass   13/13             5.4  OK
-dat_inr_converge      data             10  pass      fails    1/1 pass   21/21             4.7  OK
-dat_leakage           data             11  pass      fails    1/1 pass   12/12             3.8  OK
-dat_minhash           data             14  pass      fails    1/1 pass   11/11            16.3  OK
-evl_calibration       evaluation       12  pass      fails    1/1 pass   11/11             4.0  OK
-evl_judge_agreement   evaluation       10  pass      fails    1/1 pass   8/8               3.8  OK
-evl_pass_at_k         evaluation       10  pass      fails    1/1 pass   8/8               3.4  OK
-inf_kv_cache          inference        14  pass      fails    1/1 pass   11/11             4.7  OK
-inf_paged_kv          inference        13  pass      fails    1/1 pass   9/9               4.2  OK
-inf_sampling          inference        14  pass      fails    2/2 pass   10/10             4.1  OK
-inf_spec_decode       inference        14  pass      fails    1/1 pass   9/9               8.5  OK
-knl_ce_memory         kernel           12  pass      fails    1/1 pass   11/11            12.1  OK
-knl_fp8_cast          kernel           12  pass      fails    2/2 pass   10/10            18.2  OK
-knl_logsumexp         kernel           17  pass      fails    1/1 pass   17/17            15.0  OK
-knl_online_softmax    kernel           13  pass      fails    1/1 pass   9/9               7.6  OK
-knl_topk_throughput   kernel           12  pass      fails    1/1 pass   9/9               5.7  OK
-knl_triton_softmax    kernel               SKIPPED (requires_gpu)
-mlo_grad_accum        mlops            15  pass      fails    1/1 pass   12/12             4.9  OK
-mlo_loss_scaling      mlops            14  pass      fails    1/1 pass   9/9               4.8  OK
-mlo_lr_schedule       mlops            14  pass      fails    1/1 pass   14/14             5.1  OK
-mlo_resume            mlops            14  pass      fails    1/1 pass   14/14            44.0  OK
-rag_bm25              retrieval        10  pass      fails    1/1 pass   8/8               3.4  OK
-rag_eval_harness      retrieval        10  pass      fails    1/1 pass   13/13             3.8  OK
-rag_rank_metrics      retrieval         9  pass      fails    1/1 pass   12/12             3.7  OK
+cmp_gptq              compression      14  pass      fails    2/2 pass   13/13             8.1  OK
+cmp_int8              compression      15  pass      fails    1/1 pass   10/10             5.3  OK
+cmp_lora              compression      14  pass      fails    2/2 pass   13/13             7.0  OK
+dat_inr_converge      data             10  pass      fails    1/1 pass   21/21             5.6  OK
+dat_leakage           data             11  pass      fails    1/1 pass   12/12             5.3  OK
+dat_minhash           data             14  pass      fails    1/1 pass   11/11            23.3  OK
+evl_calibration       evaluation       12  pass      fails    1/1 pass   11/11             5.4  OK
+evl_judge_agreement   evaluation       10  pass      fails    1/1 pass   8/8               4.7  OK
+evl_pass_at_k         evaluation       10  pass      fails    1/1 pass   8/8               6.0  OK
+inf_kv_cache          inference        14  pass      fails    1/1 pass   11/11             6.8  OK
+inf_paged_kv          inference        13  pass      fails    1/1 pass   9/9               5.7  OK
+inf_sampling          inference        14  pass      fails    2/2 pass   10/10             5.0  OK
+inf_spec_decode       inference        14  pass      fails    1/1 pass   9/9               9.6  OK
+knl_ce_memory         kernel           12  pass      fails    1/1 pass   11/11            14.7  OK
+knl_fp8_cast          kernel           12  pass      fails    2/2 pass   10/10            29.7  OK
+knl_logsumexp         kernel           17  pass      fails    1/1 pass   17/17            12.7  OK
+knl_online_softmax    kernel           13  pass      fails    1/1 pass   9/9               8.6  OK
+knl_topk_throughput   kernel           12  pass      fails    1/1 pass   9/9              12.7  OK
+knl_triton_softmax    kernel           12  pass      fails    1/1 pass   11/11            38.8  OK
+mlo_grad_accum        mlops            15  pass      fails    1/1 pass   12/12             7.1  OK
+mlo_loss_scaling      mlops            14  pass      fails    1/1 pass   9/9               4.9  OK
+mlo_lr_schedule       mlops            14  pass      fails    1/1 pass   14/14             5.0  OK
+mlo_resume            mlops            14  pass      fails    1/1 pass   14/14            27.5  OK
+rag_bm25              retrieval        10  pass      fails    1/1 pass   8/8               6.1  OK
+rag_eval_harness      retrieval        10  pass      fails    1/1 pass   13/13             4.8  OK
+rag_rank_metrics      retrieval         9  pass      fails    1/1 pass   12/12             5.6  OK
 -------------------------------------------------------------------------------------------------------
-25 validated, 1 skipped, 317 checks, 284/284 mutants killed, 0 invalid
+26 validated, 0 skipped, 329 checks, 295/295 mutants killed, 0 invalid
