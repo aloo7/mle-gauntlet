@@ -111,7 +111,7 @@ def headline() -> str:
         (
             "Hypothesis property tests (`@given`) in tests/properties",
             f"{given}",
-            "`grep -c '^@given' tests/properties/*.py`",
+            "`awk '/^@given/ {n++} END {print n}' tests/properties/*.py`",
         ),
         (
             f"Seeds swept per reference and alternate ({len(sweep)} CPU tasks), failures",
@@ -140,6 +140,13 @@ def headline() -> str:
                 "`python scripts/difficulty.py`",
             )
         )
+    rows.append(
+        (
+            "Machine for the seed, automatic-mutant and agent rows",
+            "Apple silicon (macOS), committed at 8e24cfb",
+            "`git show --stat 8e24cfb -- results/`",
+        )
+    )
     perf = load("performance")
     for p in perf["measurements"]:
         rows.append((p["what"], p["result"], "`python scripts/performance.py`"))

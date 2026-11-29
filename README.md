@@ -117,13 +117,14 @@ The baselines are deliberately naive (the full-attention baseline keeps three sc
 | Planted bugs that get past every check marked obvious | 281 of 295: only a deeper check catches them | `TRITON_INTERPRET=1 python -m gauntlet validate` |
 | Correct alternate solutions, written another way, accepted | 30 of 30 | `TRITON_INTERPRET=1 python -m gauntlet validate` |
 | Machine for the rows above | Linux-6.18.44-fc-v880-x86_64-with-glibc2.39, Python 3.12.3, NumPy 2.5.5, torch 2.15.0+cu132 | `TRITON_INTERPRET=1 python -m gauntlet validate` |
-| Hypothesis property tests (`@given`) in tests/properties | 110 | `grep -c '^@given' tests/properties/*.py` |
+| Hypothesis property tests (`@given`) in tests/properties | 110 | `awk '/^@given/ {n++} END {print n}' tests/properties/*.py` |
 | Seeds swept per reference and alternate (25 CPU tasks), failures | 20 seeds, 0 failures | `python scripts/seed_sweep.py --write` |
 | Automatic mutants killed (a seeded sample of up to 60 single edits per reference, on the 25 CPU tasks; the Triton kernel is not swept) | 1360 of 1464; each survivor is read, explained and categorised in results/automutate_triage.json | `python -m gauntlet automutate` |
 | Flawed review tasks flagged by the audit | 5 of 5 | `python -m gauntlet audit --root review/flawed` |
 | claude-haiku-5-5 (Claude Code, high effort): attempts passed | 46 of 48 (mean pass@1 0.96; tasks: 24 easy, 0 mixed, 1 hard) | `python scripts/difficulty.py` |
 | claude-opus-5-5 (Claude Code, high effort): attempts passed | 75 of 75 (mean pass@1 1.00; tasks: 25 easy, 0 mixed, 0 hard) | `python scripts/difficulty.py` |
 | gpt-6.2-sol (Codex, high effort): attempts passed | 8 of 8 (mean pass@1 1.00; tasks: 8 easy, 0 mixed, 0 hard) | `python scripts/difficulty.py` |
+| Machine for the seed, automatic-mutant and agent rows | Apple silicon (macOS), committed at 8e24cfb | `git show --stat 8e24cfb -- results/` |
 | Tiled attention, 2048 x 8192 scores: peak memory | 0.85 MiB against 384 MiB for full attention (450 times less), largest difference 7.5e-16 | `python scripts/performance.py` |
 | Cross entropy and gradients, 4096 tokens x 4096 classes: peak memory | 3.55 MiB against 129 MiB with full logits (36 times less), losses differ by 6.6e-08 | `python scripts/performance.py` |
 | float32 to FP8 E4M3 in NumPy: throughput | 135 million elements per second | `python scripts/performance.py` |
@@ -270,7 +271,7 @@ python scripts/difficulty.py                # rebuild results/DIFFICULTY.md from
 |---|---|
 | `lint` | ruff, formatting, `mypy --strict`, every generated block and chart matches `results/`, no en or em dashes anywhere |
 | `test` (Python 3.11 and 3.12) | every CPU grader passes the validate gate; meta-tests on every task, attacks on the harness, Hypothesis property tests of every reference |
-| `audit` | the real suite has no audit errors under seed sweeps and reruns (its warnings are listed in `results/audit_suite.txt`), and the five flawed review tasks are caught |
+| `audit` | the real suite has no audit errors under seed sweeps and reruns (CI uses 4 seeds and 2 reruns to stay fast; the committed `results/audit_suite.json` used 10 and 5, and its warnings are listed in `results/audit_suite.txt`), and the five flawed review tasks are caught |
 | `triton` | the Triton kernel task passes the gate on the CPU interpreter (correctness only, no speed numbers) |
 
 Real mistakes in this repository's own work were caught by the harness, by the builders and by reviewer agents, each written up with the command that reproduces it in [`CASE_STUDIES.md`](CASE_STUDIES.md): a grader that reported "8/8 mutants killed" while the reference was failing; a wrong ground truth that a correct alternate solution exposed; 14 of 60 automatic mutants surviving a suite whose hand-written mutants were all dead; a check that might fail on another CPU; a seed sweep that swept nothing; the only failed Opus attempt, which was the harness's bug; and the forged passes above. [`AUTHORING.md`](AUTHORING.md) is the standard a new task must meet.

@@ -60,8 +60,8 @@ def main() -> None:
     d.rectangle((PAD, PAD, PAD + 96, PAD + 8), fill=AMBER)
     d.text((PAD, PAD + 36), "mle-gauntlet", font=font(84, bold=True), fill=WHITE)
     sub = font(34)
-    d.text((PAD, PAD + 150), "ML engineering tasks whose graders must prove", font=sub, fill=SLATE)
-    d.text((PAD, PAD + 196), "themselves against planted bugs.", font=sub, fill=SLATE)
+    d.text((PAD, PAD + 150), "ML engineering tasks whose graders must kill", font=sub, fill=SLATE)
+    d.text((PAD, PAD + 196), "every planted bug before agents are measured.", font=sub, fill=SLATE)
     small = font(28)
     d.text(
         (PAD, PAD + 262), f"{tot['tasks']} tasks in {tot['camps']} camps", font=small, fill=SLATE
