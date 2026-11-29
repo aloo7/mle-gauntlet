@@ -1,10 +1,15 @@
 """Reference values come from PyTorch softmax on the same device."""
 
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 
 import torch
 
 from gauntlet import Check, checker, close, exact_equal, expect, is_tensor, raises, rng
+
+# Triton loads its compiler at the first kernel launch. Load it before the solution is watched.
+with suppress(ImportError):
+    import triton.compiler.code_generator
+    import triton.runtime.interpreter  # noqa: F401
 
 CHECKS: list[Check] = []
 check = checker(CHECKS)

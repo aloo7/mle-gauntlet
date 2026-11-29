@@ -48,7 +48,11 @@ _MAX = np.iinfo(np.int64).max
 
 def _scores(q64, rows):
     with np.errstate(all="ignore"):  # inf * 0 and inf - inf are NaN scores, not errors
-        return q64 @ rows.astype(np.float64).T
+        c64 = rows.astype(np.float64)
+        s = q64[:, :1] * c64[:, 0] if q64.shape[1] else np.zeros((len(q64), len(c64)))
+        for j in range(1, q64.shape[1]):  # column by column: a BLAS may start from 0 and lose -0.0
+            s += q64[:, j : j + 1] * c64[:, j]
+        return s
 
 
 def _keys(s, bad):

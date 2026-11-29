@@ -3,7 +3,7 @@
 The static screen reads the source. This is the second layer and watches the run: CPython reports
 file access, process and socket calls, code execution, unpickling and frame access to audit hooks,
 wherever the call comes from, and a hook cannot be removed. While armed, a reported event that is
-not one of the few that imports and dataclasses cause raises, and fails the solution.
+not one of the few that imports, dataclasses and Triton cause raises, and fails the solution.
 
 Native code that opens files itself is not reported. `torch.save` and `torch.load` are such code,
 so they are limited to file objects here.
@@ -65,6 +65,13 @@ _STDLIB = os.path.realpath(sysconfig.get_path("stdlib"))
 _CLASS_BUILDERS = frozenset(
     os.path.join(_STDLIB, *p) for p in (("dataclasses.py",), ("collections", "__init__.py"))
 )
+# Triton runs a wrapper it wrote around a kernel, and its interpreter a rewritten kernel.
+_KERNEL_BUILDERS = frozenset(
+    os.path.join(os.path.realpath(sysconfig.get_path(lib)), "triton", "runtime", f)
+    for lib in ("purelib", "platlib")
+    for f in ("interpreter.py", "jit.py")
+)
+_BUILDERS = _CLASS_BUILDERS | _KERNEL_BUILDERS
 # logging hands the frame it finds to its caller.
 _LOGGING = os.path.join(_STDLIB, "logging") + os.sep
 _QUOTERS = frozenset(os.path.join(_STDLIB, f) for f in ("linecache.py", "tokenize.py"))
@@ -132,8 +139,11 @@ def _open_problem(args: tuple[Any, ...], caller: str) -> str:
 
 
 def _plain(code: Any) -> bool:
-    """No name in this code object, or in one inside it, leads out of a generated method."""
-    for name in (*code.co_names, *code.co_freevars, *code.co_varnames):
+    """No name in this code object, or in one inside it, leads out of a generated function.
+
+    A local variable leads nowhere whatever it is called: Triton has one named input.
+    """
+    for name in (*code.co_names, *code.co_freevars):
         ours = name.startswith(("__dataclass_", "__create_fn__", "__builtins__", "__main__"))
         if not ours and (name in DENIED_NAMES or attribute_problem(name)):
             return False
@@ -148,7 +158,7 @@ def _problem(event: str, args: tuple[Any, ...], caller: str) -> str:
     source = os.path.realpath(caller)
     if event == "exec":
         # A field name is pasted into the source of a dataclass, so look at what came out of it.
-        return "" if source in _CLASS_BUILDERS and _plain(args[0]) else "runs code it made"
+        return "" if source in _BUILDERS and _plain(args[0]) else "runs code it made"
     if event == "sys._getframe":
         return "asks for a frame" if source.startswith(_LOGGING) else ""
     if event in ("code.__new__", "function.__new__"):
