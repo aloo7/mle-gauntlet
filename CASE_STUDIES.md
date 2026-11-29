@@ -1,6 +1,6 @@
 # Case studies: what the harness caught in this repository's own work
 
-Every story here happened while this repository was being built and was written down at the time in `notes/build_log.md`. Numbers come from `results/case_evidence.json`, written by `python scripts/case_evidence.py`, unless another command is named.
+Every story here happened while this repository was being built and was written down at the time in `notes/build_log.md`, except the frame-walk gap at the end of case study 7, which was found on 2026-11-29 after the build. Numbers come from `results/case_evidence.json`, re-measured by `python scripts/case_evidence.py` unless another command is named, so they can differ from the first counts in the build log.
 
 ## 1. "8/8 mutants killed" while the reference was failing
 

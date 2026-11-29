@@ -111,7 +111,7 @@ def headline() -> str:
         (
             "Hypothesis property tests (`@given`) in tests/properties",
             f"{given}",
-            "`pytest tests/properties`",
+            "`grep -c '^@given' tests/properties/*.py`",
         ),
         (
             "Seeds swept per reference and alternate, failures",
@@ -164,7 +164,7 @@ def hardest() -> str:
 
 
 def application() -> str:
-    """Draft application text. The numbers come from results, the sentences do not change."""
+    """One-paragraph summary. The numbers come from results, the sentences do not change."""
     tot, auto = load("validate")["totals"], load("automutate").values()
     review = load("review_audit")["tasks"].values()
     runs = load("difficulty")
@@ -212,7 +212,7 @@ CAMP_NAMES = {
     "retrieval": "Retrieval",
     "mlops": "MLOps",
     "compression": "Compression",
-    "kernel": "GPU / kernel",
+    "kernel": "GPU / kernel (checked on CPU)",
 }
 
 

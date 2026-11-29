@@ -28,7 +28,7 @@ The second command grades the log-sum-exp "trick in every tutorial": it subtract
 1. **The verdict path** in [Architecture](#architecture), then `src/gauntlet/worker.py` and `src/gauntlet/runner.py`: how a PASS gets out of a process that also runs untrusted code.
 2. **One task end to end:** [`tasks/knl_logsumexp/`](tasks/knl_logsumexp): `TASK.md` (the spec), `grader.py` (each check says what it proves), `mutants/` (each bug states why it is plausible), `STUDY.md`.
 3. **[`MUTATION_REPORT.md`](MUTATION_REPORT.md):** which check kills which planted bug, for every task.
-4. **[`CASE_STUDIES.md`](CASE_STUDIES.md):** seven bugs the harness caught in this repository's own work, including four forged passes by three reviewer agents.
+4. **[`CASE_STUDIES.md`](CASE_STUDIES.md):** seven bugs caught in this repository's own work, by the harness, by the builders and by reviewer agents, including four forged passes.
 5. **[`review/REVIEWS.md`](review/REVIEWS.md)** and **[`results/DIFFICULTY.md`](results/DIFFICULTY.md):** reviews of five deliberately broken tasks, and the agent study with its intervals.
 
 ## Why it matters
@@ -52,7 +52,7 @@ flowchart TB
   ok --> audit["audit<br/>seed sweeps, reruns,<br/>tolerance headroom"]
 ```
 
-**The verdict path.** A solution runs in the same process as its checks, because the checks observe in-place mutation, RNG state, autograd and peak memory. So the result has to survive a solution that tries to forge it. Three reviewer agents that had not seen the build attacked it one after another, each after the fixes for the one before, and between them forged a PASS four times. `python scripts/case_evidence.py` grades each saved attack in [`review/exploits`](review/exploits) on the commit it attacked, where all four still get a full PASS, and on the current tree, where the static screen refuses every one (`results/case_evidence.json`, key `forged_pass`). The three drawn below are also each stopped by a second layer when the screen is switched off; the fourth, through `typing.ForwardRef`, is stopped by the audit hook (case study 7). One route is stopped by the screen alone, and is recorded as a known gap.
+**The verdict path.** A solution runs in the same process as its checks, because the checks observe in-place mutation, RNG state, autograd and peak memory. So the result has to survive a solution that tries to forge it. Three reviewer agents that had not seen the build attacked it one after another, each after the fixes for the one before, and between them forged a PASS four times. `python scripts/case_evidence.py` grades each saved attack in [`review/exploits`](review/exploits) on the commit it attacked, where all four still get a full PASS (two of the files were edited afterwards in how they find the repository, and say so), and on the current tree, where the static screen refuses every one (`results/case_evidence.json`, key `forged_pass`). The three drawn below are also each stopped by a second layer when the screen is switched off; the fourth, through `typing.ForwardRef`, is stopped by the audit hook (case study 7). One route is stopped by the screen alone, and is recorded as a known gap.
 
 ```mermaid
 flowchart TB
@@ -117,7 +117,7 @@ The baselines are deliberately naive (the full-attention baseline keeps three sc
 | Planted bugs that get past every check marked obvious | 281 of 295: only a deeper check catches them | `TRITON_INTERPRET=1 python -m gauntlet validate` |
 | Correct alternate solutions, written another way, accepted | 30 of 30 | `TRITON_INTERPRET=1 python -m gauntlet validate` |
 | Machine for the rows above | Linux-6.18.44-fc-v880-x86_64-with-glibc2.39, Python 3.12.3, NumPy 2.5.5, torch 2.15.0+cu132 | `TRITON_INTERPRET=1 python -m gauntlet validate` |
-| Hypothesis property tests (`@given`) in tests/properties | 110 | `pytest tests/properties` |
+| Hypothesis property tests (`@given`) in tests/properties | 110 | `grep -c '^@given' tests/properties/*.py` |
 | Seeds swept per reference and alternate, failures | 20 seeds, 0 failures | `python scripts/seed_sweep.py --write` |
 | Automatic mutants killed (a seeded sample of up to 60 single edits per reference) | 1360 of 1464; each survivor is read, explained and categorised in results/automutate_triage.json | `python -m gauntlet automutate` |
 | Flawed review tasks flagged by the audit | 5 of 5 | `python -m gauntlet audit --root review/flawed` |
@@ -144,7 +144,7 @@ The baselines are deliberately naive (the full-attention baseline keeps three sc
 | Retrieval | [rag_bm25](tasks/rag_bm25/TASK.md), [rag_eval_harness](tasks/rag_eval_harness/TASK.md), [rag_rank_metrics](tasks/rag_rank_metrics/TASK.md) | Sparse retrieval; Character evidence, answer metrics and paired ablations; Ranking and fusion | 33 of 33 |
 | MLOps | [mlo_grad_accum](tasks/mlo_grad_accum/TASK.md), [mlo_loss_scaling](tasks/mlo_loss_scaling/TASK.md), [mlo_lr_schedule](tasks/mlo_lr_schedule/TASK.md), [mlo_resume](tasks/mlo_resume/TASK.md) | Training infrastructure; Mixed-precision training | 49 of 49 |
 | Compression | [cmp_gptq](tasks/cmp_gptq/TASK.md), [cmp_int8](tasks/cmp_int8/TASK.md), [cmp_lora](tasks/cmp_lora/TASK.md) | Quantisation; Parameter-efficient fine-tuning | 36 of 36 |
-| GPU / kernel | [knl_ce_memory](tasks/knl_ce_memory/TASK.md), [knl_fp8_cast](tasks/knl_fp8_cast/TASK.md), [knl_logsumexp](tasks/knl_logsumexp/TASK.md), [knl_online_softmax](tasks/knl_online_softmax/TASK.md), [knl_topk_throughput](tasks/knl_topk_throughput/TASK.md), [knl_triton_softmax](tasks/knl_triton_softmax/TASK.md) | Memory efficient loss kernels; Low precision number formats; Numerical computing; Fused attention kernels; Blocked retrieval kernels; Triton tiling, stable reductions and strided layouts | 67 of 67 |
+| GPU / kernel (checked on CPU) | [knl_ce_memory](tasks/knl_ce_memory/TASK.md), [knl_fp8_cast](tasks/knl_fp8_cast/TASK.md), [knl_logsumexp](tasks/knl_logsumexp/TASK.md), [knl_online_softmax](tasks/knl_online_softmax/TASK.md), [knl_topk_throughput](tasks/knl_topk_throughput/TASK.md), [knl_triton_softmax](tasks/knl_triton_softmax/TASK.md) | Memory efficient loss kernels; Low precision number formats; Numerical computing; Fused attention kernels; Blocked retrieval kernels; Triton tiling, stable reductions and strided layouts | 67 of 67 |
 <!-- end:camps -->
 
 ### Findings
@@ -273,11 +273,11 @@ python scripts/difficulty.py                # rebuild results/DIFFICULTY.md from
 | `audit` | the real suite has no audit errors under seed sweeps and reruns (its warnings are listed in `results/audit_suite.txt`), and the five flawed review tasks are caught |
 | `triton` | the Triton kernel task passes the gate on the CPU interpreter (correctness only, no speed numbers) |
 
-The harness has caught real mistakes in its own work, each written up with the command that reproduces it in [`CASE_STUDIES.md`](CASE_STUDIES.md): a grader that reported "8/8 mutants killed" while the reference was failing; a wrong ground truth that a correct alternate solution exposed; 14 of 60 automatic mutants surviving a suite whose hand-written mutants were all dead; a check that might fail on another CPU; a seed sweep that swept nothing; the only failed Opus attempt, which was the harness's bug; and the forged passes above. [`AUTHORING.md`](AUTHORING.md) is the standard a new task must meet.
+Real mistakes in this repository's own work were caught by the harness, by the builders and by reviewer agents, each written up with the command that reproduces it in [`CASE_STUDIES.md`](CASE_STUDIES.md): a grader that reported "8/8 mutants killed" while the reference was failing; a wrong ground truth that a correct alternate solution exposed; 14 of 60 automatic mutants surviving a suite whose hand-written mutants were all dead; a check that might fail on another CPU; a seed sweep that swept nothing; the only failed Opus attempt, which was the harness's bug; and the forged passes above. [`AUTHORING.md`](AUTHORING.md) is the standard a new task must meet.
 
 ## How this was built
 
-With coding agents, heavily, and every commit says so. I wrote the brief, the rules a grader must obey, the review format and the acceptance gates, and decided what was accepted. Claude Opus 5.5 in Claude Code built the harness, Claude Sonnet 5.5 subagents and Codex built the task batches from a shared specification, and reviewer agents that had not seen the build attacked it. [`HOW_I_WORK.md`](HOW_I_WORK.md) has who did what, including what went wrong. The commit history spans one day, 2026-11-29. This README, the charts and the frame-walk tests were added later in the same way, with an agent drafting and the scripts deciding.
+With coding agents, heavily, and every commit says so. I wrote the brief, the rules a grader must obey, the review format and the acceptance gates, and decided what was accepted. Claude Opus 5.5 in Claude Code built the harness, Claude Sonnet 5.5 subagents and Codex built the task batches from a shared specification, and reviewer agents that had not seen the build attacked it. [`HOW_I_WORK.md`](HOW_I_WORK.md) has who did what, including what went wrong. This README, the charts and the frame-walk tests were added later in the same way, with an agent drafting and the scripts deciding.
 
 ## Limitations
 

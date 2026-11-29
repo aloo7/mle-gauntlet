@@ -4,7 +4,7 @@
 
 * Repository: https://github.com/aloo7/mle-gauntlet
 * CI badge: https://github.com/aloo7/mle-gauntlet/actions/workflows/ci.yml/badge.svg
-* Commit that the numbers below were produced from: `8e24cfb923ee3be8e241a944446f74b8a0dc9a49`
+* Agent runs, timing rows and automatic mutants were produced at commit `8e24cfb923ee3be8e241a944446f74b8a0dc9a49` on Apple silicon (macOS). The planted-bug validation in `results/validate.json` was regenerated at commit `4e7c24e` on Linux x86_64, with the Triton task on its CPU interpreter; the file records its machine.
 
 ## Headline numbers
 
@@ -18,7 +18,7 @@ Generated from `results/*.json` by `python scripts/render_docs.py`.
 | Planted bugs that get past every check marked obvious | 281 of 295: only a deeper check catches them | `TRITON_INTERPRET=1 python -m gauntlet validate` |
 | Correct alternate solutions, written another way, accepted | 30 of 30 | `TRITON_INTERPRET=1 python -m gauntlet validate` |
 | Machine for the rows above | Linux-6.18.44-fc-v880-x86_64-with-glibc2.39, Python 3.12.3, NumPy 2.5.5, torch 2.15.0+cu132 | `TRITON_INTERPRET=1 python -m gauntlet validate` |
-| Hypothesis property tests (`@given`) in tests/properties | 110 | `pytest tests/properties` |
+| Hypothesis property tests (`@given`) in tests/properties | 110 | `grep -c '^@given' tests/properties/*.py` |
 | Seeds swept per reference and alternate, failures | 20 seeds, 0 failures | `python scripts/seed_sweep.py --write` |
 | Automatic mutants killed (a seeded sample of up to 60 single edits per reference) | 1360 of 1464; each survivor is read, explained and categorised in results/automutate_triage.json | `python -m gauntlet automutate` |
 | Flawed review tasks flagged by the audit | 5 of 5 | `python -m gauntlet audit --root review/flawed` |
@@ -171,12 +171,12 @@ Five tasks under `review/flawed/` were broken on purpose, one defect each. Full 
 * `tasks/knl_logsumexp` and `tasks/knl_fp8_cast`: error bounds in ulp and bit-exact casts.
 * `tasks/knl_triton_softmax`: a fused Triton kernel, checked on the CPU interpreter only.
 
-## Interview defense
+## Questions a reviewer might ask
 
 ### knl_logsumexp
-**In 20 seconds.** Log of a sum of exponentials is in every softmax. Subtracting the maximum stops overflow but still loses accuracy. My version carries the rounding error in a second float, so the answer is within 0.75 of the gap between neighbouring floats, and it does that on whole arrays.
+**In 20 seconds.** Log of a sum of exponentials is in every softmax. Subtracting the maximum stops overflow but still loses accuracy. The reference carries the rounding error in a second float, so the answer is within 0.75 of the gap between neighbouring floats, and it does that on whole arrays.
 1. *Why not just use log1p?* log1p fixes one source of error, the addition of a small number to 1. The sum of many small terms and the final addition of the maximum also round, and the budget allows about one rounding in total.
-2. *How do you know the true answer?* Decimal arithmetic at 60 digits, with the small tail kept apart from the 1. My first grader did not keep it apart and was wrong, and a correct second solution exposed it.
+2. *How do you know the true answer?* Decimal arithmetic at 60 digits, with the small tail kept apart from the 1. The first grader did not keep it apart and was wrong, and a correct second solution exposed it.
 3. *What breaks in production?* Compiler flags that reorder additions break the error trick, and float32 kernels on a GPU need different constants. I would use this to check a fast kernel, not inside one.
 
 ### inf_spec_decode
@@ -195,7 +195,7 @@ Five tasks under `review/flawed/` were broken on purpose, one defect each. Full 
 **In 20 seconds.** Rounding weights one by one ignores that inputs are correlated. GPTQ quantizes one column at a time and pushes the error into the columns not done yet, using the inverse of the input second-moment matrix.
 1. *Why one Cholesky factor?* Its rows give the inverses of all the shrinking sub-problems up to a known scale, so one factorization serves every step.
 2. *What does damping do?* It keeps the matrix invertible when samples are few and controls how much the method trusts weak directions. More damping moves it toward plain rounding.
-3. *Is it optimal?* No, it is greedy. Small cases can be enumerated to see where it misses, and on large ones I only claim the measured output error against plain rounding.
+3. *Is it optimal?* No, it is greedy. Small cases can be enumerated to see where it misses, and on large ones the task only claims the measured output error against plain rounding.
 
 ### evl_pass_at_k
 **In 20 seconds.** From n attempts with c passes, the unbiased chance that k picks contain a pass is one minus the chance that all k are failures, without replacement. To compare two models you resample problems, the same problems for both.
@@ -225,8 +225,8 @@ Five tasks under `review/flawed/` were broken on purpose, one defect each. Full 
 
 * The tasks are not hard for the frontier agent that was measured. The table above says so, and every task is labelled "calibration: easy" where all attempts passed. The brief asked for hard tasks and this part was not reached.
 * Few attempts per task, so the intervals are wide. The attempt counts are in the table and in `results/DIFFICULTY.md`. Codex covers part of the suite with one attempt each because it ran out of credits.
-* One machine (Apple silicon CPU). No GPU result exists. The Triton task runs in the CPU interpreter in CI and is skipped on macOS.
-* The tables were measured on macOS at the commit named above. The first Linux CI runs then found what one machine could not: a planted bug that only macOS arithmetic killed, a planted bug that corrupted memory, a runtime hook that refused Triton, and a test that read compiled files. All four were fixed after the measurements, with no change to any spec, reference solution or check. `validate` takes under a minute on the measured machine and about two on a GitHub runner.
+* Two machines: the agent runs and the timing rows on Apple silicon (macOS), the planted-bug validation on Linux x86_64. No GPU result exists; the Triton task is validated on its CPU interpreter.
+* The agent and timing tables were measured on macOS at `8e24cfb`. The first Linux CI runs then found what one machine could not: a planted bug that only macOS arithmetic killed, a planted bug that corrupted memory, a runtime hook that refused Triton, and a test that read compiled files. All four were fixed after the measurements, with no change to any spec, reference solution or check. `validate` takes under a minute on the measured machine and about two on a GitHub runner.
 * Claude models and Codex wrote most of the suite under my brief and were then measured on it. The sandbox keeps the repository and earlier sessions away from them, but they are not independent authors.
 * Attempts lost to infrastructure (time-outs of the service, exhausted credits) and attempts made against an older version of a task are excluded and not counted as passes or failures.
 * Transcripts are scrubbed by a program that removes anything that looks like an email address, a key or a home path. It also removed some matrix-multiply code that looked like an email address. The graded solutions are stored unscrubbed.
@@ -234,7 +234,7 @@ Five tasks under `review/flawed/` were broken on purpose, one defect each. Full 
 * The fixes made after the third review were tested by scripts and not by a fourth independent reviewer, because the project had reached its usage cap. So no review pass has yet come back empty.
 * Automatic mutants cover small edits. They do not prove the absence of a wrong rule shared by the spec and the grader.
 
-## Draft application text
+## One-paragraph summary
 
 <!-- begin:application -->
 ```text
