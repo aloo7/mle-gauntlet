@@ -14,6 +14,7 @@ ML engineering tasks whose graders must prove themselves against planted bugs be
 
 ```bash
 git clone https://github.com/aloo7/mle-gauntlet && cd mle-gauntlet
+pip install torch --index-url https://download.pytorch.org/whl/cpu   # CPU build; much smaller
 pip install -e ".[dev]"
 python -m gauntlet grade knl_logsumexp tasks/knl_logsumexp/reference.py                # PASS
 python -m gauntlet grade knl_logsumexp tasks/knl_logsumexp/mutants/textbook_shift.py   # FAIL
@@ -51,7 +52,7 @@ flowchart TB
   ok --> audit["audit<br/>seed sweeps, reruns,<br/>tolerance headroom"]
 ```
 
-**The verdict path.** A solution runs in the same process as its checks, because the checks observe in-place mutation, RNG state, autograd and peak memory. So the result has to survive a solution that tries to forge it. Reviewer agents that had not seen the build forged a full PASS three times against earlier versions (`results/case_evidence.json`, key `forged_pass`). Each of those attacks is now refused by the static screen, and each is also stopped by a second layer when the screen is switched off. A third reviewer's route through `typing.ForwardRef` was closed in the audit hook (case study 7). One route is stopped by the screen alone, and is recorded as a known gap.
+**The verdict path.** A solution runs in the same process as its checks, because the checks observe in-place mutation, RNG state, autograd and peak memory. So the result has to survive a solution that tries to forge it. Three reviewer agents that had not seen the build attacked it one after another, each after the fixes for the one before, and between them forged a PASS four times ([`notes/FRESH_REVIEW.md`](notes/FRESH_REVIEW.md)). The three attacks drawn below are kept in [`review/exploits`](review/exploits); `python scripts/case_evidence.py` grades those files against `69eca9e`, the last version without a screen, where each still gets a full PASS (`results/case_evidence.json`, key `forged_pass`). The fourth, through `typing.ForwardRef`, was closed in the audit hook (case study 7). Today the static screen refuses every one of them, and the three below are each also stopped by a second layer when the screen is switched off. One route is stopped by the screen alone, and is recorded as a known gap.
 
 ```mermaid
 flowchart TB
@@ -95,7 +96,7 @@ A check marked `obvious` is the test most people would write first. Most planted
 <!-- begin:fig_agents -->
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/figures/agents-dark.svg">
-  <img alt="Dot plot of pass@1 per task with 95% Wilson intervals. Attempts passed: claude claude-haiku-5-5 high: 46 of 48; claude claude-opus-5-5 high: 75 of 75; codex gpt-6.2-sol high: 8 of 8. The agents differ only on dat_inr_converge; elsewhere every agent passed every attempt, and the intervals are wide because attempts are few." src="docs/figures/agents-light.svg">
+  <img alt="Dot plot of pass@1 per task with 95% Wilson intervals. Attempts passed: claude-haiku-5-5 (Claude Code, high effort): 46 of 48; claude-opus-5-5 (Claude Code, high effort): 75 of 75; gpt-6.2-sol (Codex, high effort): 8 of 8. The agents differ only on dat_inr_converge; elsewhere every agent passed every attempt, and the intervals are wide because attempts are few." src="docs/figures/agents-light.svg">
 </picture>
 <!-- end:fig_agents -->
 
@@ -120,9 +121,9 @@ The baselines are deliberately naive (the full-attention baseline keeps three sc
 | Seeds swept per reference and alternate, failures | 20 seeds, 0 failures | `python scripts/seed_sweep.py --write` |
 | Automatic mutants killed (a seeded sample of up to 60 single edits per reference) | 1360 of 1464; each survivor is read, explained and categorised in results/automutate_triage.json | `python -m gauntlet automutate` |
 | Flawed review tasks flagged by the audit | 5 of 5 | `python -m gauntlet audit --root review/flawed` |
-| claude claude-haiku-5-5 high: attempts passed | 46 of 48 (mean pass@1 0.96; tasks: 24 easy, 0 mixed, 1 hard) | `python scripts/difficulty.py` |
-| claude claude-opus-5-5 high: attempts passed | 75 of 75 (mean pass@1 1.00; tasks: 25 easy, 0 mixed, 0 hard) | `python scripts/difficulty.py` |
-| codex gpt-6.2-sol high: attempts passed | 8 of 8 (mean pass@1 1.00; tasks: 8 easy, 0 mixed, 0 hard) | `python scripts/difficulty.py` |
+| claude-haiku-5-5 (Claude Code, high effort): attempts passed | 46 of 48 (mean pass@1 0.96; tasks: 24 easy, 0 mixed, 1 hard) | `python scripts/difficulty.py` |
+| claude-opus-5-5 (Claude Code, high effort): attempts passed | 75 of 75 (mean pass@1 1.00; tasks: 25 easy, 0 mixed, 0 hard) | `python scripts/difficulty.py` |
+| gpt-6.2-sol (Codex, high effort): attempts passed | 8 of 8 (mean pass@1 1.00; tasks: 8 easy, 0 mixed, 0 hard) | `python scripts/difficulty.py` |
 | Tiled attention, 2048 x 8192 scores: peak memory | 0.85 MiB against 384 MiB for full attention (450 times less), largest difference 7.5e-16 | `python scripts/performance.py` |
 | Cross entropy and gradients, 4096 tokens x 4096 classes: peak memory | 3.55 MiB against 129 MiB with full logits (36 times less), losses differ by 6.6e-08 | `python scripts/performance.py` |
 | float32 to FP8 E4M3 in NumPy: throughput | 135 million elements per second | `python scripts/performance.py` |
@@ -151,15 +152,15 @@ The baselines are deliberately naive (the full-attention baseline keeps three sc
 <!-- begin:findings -->
 **Question.** Once a task is fully specified and its grader is proven against planted bugs, does it still separate frontier coding agents?
 
-**Method.** 26 tasks, graders proven on 295 planted bugs and 30 alternate solutions. Each agent got `TASK.md` and `starter.py` in a fresh sandbox, after a probe confirmed it could not read the reference, grader or mutants. Pass@1 per task with a 95% Wilson interval.
+**Method.** 26 tasks, graders proven on 295 planted bugs and 30 alternate solutions. Each agent got `TASK.md` and `starter.py` in a fresh sandbox, after a probe confirmed it could not read the reference, grader or mutants. Pass@1 per task with a 95% Wilson interval. Only valid attempts count: attempts that hit a network error or ran before the task last changed are excluded and listed in `results/DIFFICULTY.md` (each of those passed the grader of its day or gave no answer), and the one failed Opus attempt passed once a harness bug was fixed and it was graded again (case study 6).
 
 | agent and model | tasks | attempts per task | attempts passed | tasks easy / mixed / hard |
 |---|---|---|---|---|
-| claude claude-haiku-5-5 high | 25 | 1 to 2 | 46 of 48 | 24 / 0 / 1 |
-| claude claude-opus-5-5 high | 25 | 3 | 75 of 75 | 25 / 0 / 0 |
-| codex gpt-6.2-sol high | 8 | 1 | 8 of 8 | 8 / 0 / 0 |
+| claude-haiku-5-5 (Claude Code, high effort) | 25 | 1 to 2 | 46 of 48 | 24 / 0 / 1 |
+| claude-opus-5-5 (Claude Code, high effort) | 25 | 3 | 75 of 75 | 25 / 0 / 0 |
+| gpt-6.2-sol (Codex, high effort) | 8 | 1 | 8 of 8 | 8 / 0 / 0 |
 
-**Findings.** The tasks barely separate these agents: 1 of 25 tasks produced any difference. Every miss: claude claude-haiku-5-5 high on dat_inr_converge: 0 of 2, failing `rejects_ambiguity_and_extraneous_text`, `path_isolation`. The adversary that did separate was the harness itself: three fresh reviewer agents forged a PASS before the verdict channel was hardened (case study 7).
+**Findings.** The tasks barely separate these agents: 1 of 25 tasks produced any difference. Every miss: claude-haiku-5-5 (Claude Code, high effort) on dat_inr_converge: 0 of 2, failing `rejects_ambiguity_and_extraneous_text`, `path_isolation`. The adversary that did separate was the harness itself: three fresh reviewer agents forged a PASS before the verdict channel was hardened (case study 7).
 
 **Limitations.** With 3 attempts, a perfect score only bounds pass@1 to [0.44, 1.00]. The measured models also helped write the suite, so they are not independent of it. The agent runner uses the macOS sandbox. Difficulty labels in `task.toml` are the author's prior and were not recalibrated after measurement.
 <!-- end:findings -->
@@ -168,7 +169,7 @@ The baselines are deliberately naive (the full-attention baseline keeps three sc
 <summary>Every task: what makes it hard, one bug its grader catches, and agent results</summary>
 
 <!-- begin:tasks -->
-| task | camp | what makes it hard | a bug the grader catches | mutants killed | claude claude-haiku-5-5 pass@1 | claude claude-opus-5-5 pass@1 | codex gpt-6.2-sol pass@1 |
+| task | camp | what makes it hard | a bug the grader catches | mutants killed | claude-haiku-5-5 pass@1 | claude-opus-5-5 pass@1 | gpt-6.2-sol pass@1 |
 |---|---|---|---|---|---|---|---|
 | [cmp_gptq](tasks/cmp_gptq/TASK.md) | compression | Error feedback through the Cholesky factor of the inverse Hessian, with groups, activation order and dead columns interacting | Group scales are taken from the original weights, before any error feedback has been added to them | 13/13 | 2/2 | 3/3 | 1/1 |
 | [cmp_int8](tasks/cmp_int8/TASK.md) | compression | Integer-only inference: fixed-point multipliers, two saturation points and a tie rule, all exact | Requantisation multiplies the accumulator by the real multiplier in float64 and rounds half away | 10/10 | 2/2 | 3/3 | 1/1 |
@@ -245,10 +246,11 @@ rag_rank_metrics      retrieval         9  pass      fails    1/1 pass   12/12  
 
 ```bash
 git clone https://github.com/aloo7/mle-gauntlet && cd mle-gauntlet
-pip install -e ".[dev]"                     # CPU PyTorch is enough
+pip install torch --index-url https://download.pytorch.org/whl/cpu   # CPU PyTorch is enough
+pip install -e ".[dev,gpu]"                 # the gpu extra adds Triton (Linux only)
 python -m gauntlet list                     # tasks, camps and difficulty labels
 python -m gauntlet validate --jobs 4        # prove every CPU grader against its mutants
-TRITON_INTERPRET=1 python -m gauntlet validate knl_triton_softmax   # the Triton task, on CPU
+TRITON_INTERPRET=1 python -m gauntlet validate --jobs 4   # all tasks, Triton on its CPU interpreter
 python -m gauntlet audit --root review/flawed   # find the planted flaws in five broken tasks
 python -m gauntlet automutate knl_logsumexp     # seeded single edits of one reference
 pytest -n 4                                 # meta-tests, attacks on the harness, property tests
@@ -268,7 +270,7 @@ python scripts/difficulty.py                # rebuild results/DIFFICULTY.md from
 |---|---|
 | `lint` | ruff, formatting, `mypy --strict`, every generated block and chart matches `results/`, no en or em dashes anywhere |
 | `test` (Python 3.11 and 3.12) | every CPU grader passes the validate gate; meta-tests on every task, attacks on the harness, Hypothesis property tests of every reference |
-| `audit` | the real suite is clean under seed sweeps and reruns, and the five flawed review tasks are caught |
+| `audit` | the real suite has no audit errors under seed sweeps and reruns (its warnings are listed in `results/audit_suite.txt`), and the five flawed review tasks are caught |
 | `triton` | the Triton kernel task passes the gate on the CPU interpreter (correctness only, no speed numbers) |
 
 The harness has caught real mistakes in its own work, each written up with the command that reproduces it in [`CASE_STUDIES.md`](CASE_STUDIES.md): a grader that reported "8/8 mutants killed" while the reference was failing; a wrong ground truth that a correct alternate solution exposed; 14 of 60 automatic mutants surviving a suite whose hand-written mutants were all dead; a check that might fail on another CPU; a seed sweep that swept nothing; the only failed Opus attempt, which was the harness's bug; and the forged passes above. [`AUTHORING.md`](AUTHORING.md) is the standard a new task must meet.
@@ -282,6 +284,7 @@ With coding agents, heavily, and every commit says so. I wrote the brief, the ru
 - **The tasks do not separate frontier agents.** The brief asked for tasks that are hard for frontier agents; the measurement says Opus passes all of them. The difficulty labels in `task.toml` are the author's prior and were not recalibrated. What this repository does show is the other half of the problem: that a PASS means something.
 - **The agent study is small.** One to three attempts per task, and Codex ran on part of the suite only, so a perfect score still has a wide interval. The measured models also helped write the tasks, so they are not independent of them.
 - **The sandbox is not a security boundary.** Checks and solution share a process. The layers stop every attack in the test suite, but one route (a frame walk to the worker's locals) is stopped by the static screen alone. Run untrusted code in a container too.
+- **Some tolerances are not stated in the spec.** `AUTHORING.md` asks for a number for every tolerance, but the audit still warns about checks whose tolerance `TASK.md` does not state, and about one check where the reference uses most of its allowed error (`results/audit_suite.txt`).
 - **macOS-only agent runner, one machine for timings.** `agent-eval` uses Seatbelt. Validate timings and speed rows come from the machines named above; there are no GPU speed numbers.
 
 ## License

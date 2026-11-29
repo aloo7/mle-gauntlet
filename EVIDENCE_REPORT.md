@@ -22,9 +22,9 @@ Generated from `results/*.json` by `python scripts/render_docs.py`.
 | Seeds swept per reference and alternate, failures | 20 seeds, 0 failures | `python scripts/seed_sweep.py --write` |
 | Automatic mutants killed (a seeded sample of up to 60 single edits per reference) | 1360 of 1464; each survivor is read, explained and categorised in results/automutate_triage.json | `python -m gauntlet automutate` |
 | Flawed review tasks flagged by the audit | 5 of 5 | `python -m gauntlet audit --root review/flawed` |
-| claude claude-haiku-5-5 high: attempts passed | 46 of 48 (mean pass@1 0.96; tasks: 24 easy, 0 mixed, 1 hard) | `python scripts/difficulty.py` |
-| claude claude-opus-5-5 high: attempts passed | 75 of 75 (mean pass@1 1.00; tasks: 25 easy, 0 mixed, 0 hard) | `python scripts/difficulty.py` |
-| codex gpt-6.2-sol high: attempts passed | 8 of 8 (mean pass@1 1.00; tasks: 8 easy, 0 mixed, 0 hard) | `python scripts/difficulty.py` |
+| claude-haiku-5-5 (Claude Code, high effort): attempts passed | 46 of 48 (mean pass@1 0.96; tasks: 24 easy, 0 mixed, 1 hard) | `python scripts/difficulty.py` |
+| claude-opus-5-5 (Claude Code, high effort): attempts passed | 75 of 75 (mean pass@1 1.00; tasks: 25 easy, 0 mixed, 0 hard) | `python scripts/difficulty.py` |
+| gpt-6.2-sol (Codex, high effort): attempts passed | 8 of 8 (mean pass@1 1.00; tasks: 8 easy, 0 mixed, 0 hard) | `python scripts/difficulty.py` |
 | Tiled attention, 2048 x 8192 scores: peak memory | 0.85 MiB against 384 MiB for full attention (450 times less), largest difference 7.5e-16 | `python scripts/performance.py` |
 | Cross entropy and gradients, 4096 tokens x 4096 classes: peak memory | 3.55 MiB against 129 MiB with full logits (36 times less), losses differ by 6.6e-08 | `python scripts/performance.py` |
 | float32 to FP8 E4M3 in NumPy: throughput | 135 million elements per second | `python scripts/performance.py` |
@@ -39,27 +39,27 @@ The five hardest tasks for each agent (lowest pass@1, then longest median time).
 <!-- begin:hardest -->
 | agent | task | pass@1 | attempts | median seconds |
 |---|---|---|---|---|
-| claude claude-haiku-5-5 high | dat_inr_converge | 0.00 | 2 | 302 |
-| claude claude-haiku-5-5 high | knl_logsumexp | 1.00 | 2 | 600 |
-| claude claude-haiku-5-5 high | knl_topk_throughput | 1.00 | 2 | 511 |
-| claude claude-haiku-5-5 high | mlo_resume | 1.00 | 2 | 324 |
-| claude claude-haiku-5-5 high | knl_ce_memory | 1.00 | 2 | 299 |
-| claude claude-opus-5-5 high | knl_ce_memory | 1.00 | 3 | 720 |
-| claude claude-opus-5-5 high | knl_topk_throughput | 1.00 | 3 | 364 |
-| claude claude-opus-5-5 high | evl_calibration | 1.00 | 3 | 245 |
-| claude claude-opus-5-5 high | dat_inr_converge | 1.00 | 3 | 190 |
-| claude claude-opus-5-5 high | knl_logsumexp | 1.00 | 3 | 177 |
-| codex gpt-6.2-sol high | cmp_gptq | 1.00 | 1 | 884 |
-| codex gpt-6.2-sol high | evl_calibration | 1.00 | 1 | 579 |
-| codex gpt-6.2-sol high | dat_inr_converge | 1.00 | 1 | 404 |
-| codex gpt-6.2-sol high | cmp_int8 | 1.00 | 1 | 382 |
-| codex gpt-6.2-sol high | dat_leakage | 1.00 | 1 | 337 |
+| claude-haiku-5-5 (Claude Code, high effort) | dat_inr_converge | 0.00 | 2 | 302 |
+| claude-haiku-5-5 (Claude Code, high effort) | knl_logsumexp | 1.00 | 2 | 600 |
+| claude-haiku-5-5 (Claude Code, high effort) | knl_topk_throughput | 1.00 | 2 | 511 |
+| claude-haiku-5-5 (Claude Code, high effort) | mlo_resume | 1.00 | 2 | 324 |
+| claude-haiku-5-5 (Claude Code, high effort) | knl_ce_memory | 1.00 | 2 | 299 |
+| claude-opus-5-5 (Claude Code, high effort) | knl_ce_memory | 1.00 | 3 | 720 |
+| claude-opus-5-5 (Claude Code, high effort) | knl_topk_throughput | 1.00 | 3 | 364 |
+| claude-opus-5-5 (Claude Code, high effort) | evl_calibration | 1.00 | 3 | 245 |
+| claude-opus-5-5 (Claude Code, high effort) | dat_inr_converge | 1.00 | 3 | 190 |
+| claude-opus-5-5 (Claude Code, high effort) | knl_logsumexp | 1.00 | 3 | 177 |
+| gpt-6.2-sol (Codex, high effort) | cmp_gptq | 1.00 | 1 | 884 |
+| gpt-6.2-sol (Codex, high effort) | evl_calibration | 1.00 | 1 | 579 |
+| gpt-6.2-sol (Codex, high effort) | dat_inr_converge | 1.00 | 1 | 404 |
+| gpt-6.2-sol (Codex, high effort) | cmp_int8 | 1.00 | 1 | 382 |
+| gpt-6.2-sol (Codex, high effort) | dat_leakage | 1.00 | 1 | 337 |
 <!-- end:hardest -->
 
 ## Task inventory
 
 <!-- begin:tasks -->
-| task | camp | what makes it hard | a bug the grader catches | mutants killed | claude claude-haiku-5-5 pass@1 | claude claude-opus-5-5 pass@1 | codex gpt-6.2-sol pass@1 |
+| task | camp | what makes it hard | a bug the grader catches | mutants killed | claude-haiku-5-5 pass@1 | claude-opus-5-5 pass@1 | gpt-6.2-sol pass@1 |
 |---|---|---|---|---|---|---|---|
 | [cmp_gptq](tasks/cmp_gptq/TASK.md) | compression | Error feedback through the Cholesky factor of the inverse Hessian, with groups, activation order and dead columns interacting | Group scales are taken from the original weights, before any error feedback has been added to them | 13/13 | 2/2 | 3/3 | 1/1 |
 | [cmp_int8](tasks/cmp_int8/TASK.md) | compression | Integer-only inference: fixed-point multipliers, two saturation points and a tie rule, all exact | Requantisation multiplies the accumulator by the real multiplier in float64 and rounds half away | 10/10 | 2/2 | 3/3 | 1/1 |

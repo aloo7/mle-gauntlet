@@ -26,6 +26,12 @@ def load(name: str) -> Any:
     return json.loads((ROOT / "results" / f"{name}.json").read_text(encoding="utf-8"))
 
 
+def label(cfg: str) -> str:
+    """'claude claude-opus-5-5 high' -> 'claude-opus-5-5 (Claude Code, high effort)'."""
+    agent, model, effort = cfg.split(" ")
+    return f"{model} ({'Claude Code' if agent == 'claude' else 'Codex'}, {effort} effort)"
+
+
 def validate_cmd() -> str:
     """The command behind results/validate.json: the Triton task needs its CPU interpreter."""
     skipped = any(t["skipped"] for t in load("validate")["tasks"])
@@ -47,7 +53,7 @@ def task_table() -> str:
     notes = tomllib.loads((ROOT / "scripts" / "task_notes.toml").read_text(encoding="utf-8"))
     val = {t["id"]: t for t in load("validate")["tasks"]}
     diff = load("difficulty")
-    heads = [cfg.rsplit(" ", 1)[0] for cfg in diff]  # agent and model, without the effort
+    heads = [cfg.split(" ")[1] for cfg in diff]  # the model name
     out = [
         "| task | camp | what makes it hard | a bug the grader catches | mutants killed | "
         + " | ".join(f"{h} pass@1" for h in heads)
@@ -127,7 +133,7 @@ def headline() -> str:
     for cfg, d in load("difficulty").items():
         rows.append(
             (
-                f"{cfg}: attempts passed",
+                f"{label(cfg)}: attempts passed",
                 f"{d['passes']} of {d['attempts']} (mean pass@1 {d['mean_pass_at_1']:.2f}; tasks: "
                 f"{d['tasks_easy']} easy, {d['tasks_mixed']} mixed, {d['tasks_hard']} hard)",
                 "`python scripts/difficulty.py`",
@@ -150,7 +156,7 @@ def hardest() -> str:
             d["tasks"].items(), key=lambda kv: (kv[1]["pass_at_1"], -kv[1]["median_wall_seconds"])
         )
         out += [
-            f"| {cfg} | {tid} | {v['pass_at_1']:.2f} | {v['attempts']} "
+            f"| {label(cfg)} | {tid} | {v['pass_at_1']:.2f} | {v['attempts']} "
             f"| {v['median_wall_seconds']:.0f} |"
             for tid, v in rows[:5]
         ]
@@ -268,7 +274,9 @@ def fig_mutants() -> str:
 
 def fig_agents() -> str:
     diff = load("difficulty")
-    summary = "; ".join(f"{cfg}: {d['passes']} of {d['attempts']}" for cfg, d in diff.items())
+    summary = "; ".join(
+        f"{label(cfg)}: {d['passes']} of {d['attempts']}" for cfg, d in diff.items()
+    )
     ids = {tid for d in diff.values() for tid in d["tasks"]}
     split = sorted(
         tid
@@ -316,7 +324,7 @@ def findings() -> str:
         n = sorted({r["attempts"] for r in d["tasks"].values()})
         per = f"{n[0]}" if len(n) == 1 else f"{n[0]} to {n[-1]}"
         rows.append(
-            f"| {cfg} | {len(d['tasks'])} | {per} | {d['passes']} of {d['attempts']} "
+            f"| {label(cfg)} | {len(d['tasks'])} | {per} | {d['passes']} of {d['attempts']} "
             f"| {d['tasks_easy']} / {d['tasks_mixed']} / {d['tasks_hard']} |"
         )
     hard = [
@@ -326,7 +334,7 @@ def findings() -> str:
         if r["passes"] < r["attempts"]
     ]
     misses = "; ".join(
-        f"{cfg} on {tid}: {r['passes']} of {r['attempts']}, failing "
+        f"{label(cfg)} on {tid}: {r['passes']} of {r['attempts']}, failing "
         + ", ".join(f"`{c}`" for c in r["failed_checks"])
         for cfg, tid, r in hard
     )
@@ -347,7 +355,11 @@ def findings() -> str:
             f"**Method.** {tot['tasks']} tasks, graders proven on {tot['mutants']} planted bugs "
             f"and {tot['alternates']} alternate solutions. Each agent got `TASK.md` and "
             "`starter.py` in a fresh sandbox, after a probe confirmed it could not read the "
-            "reference, grader or mutants. Pass@1 per task with a 95% Wilson interval.",
+            "reference, grader or mutants. Pass@1 per task with a 95% Wilson interval. Only valid "
+            "attempts count: attempts that hit a network error or ran before the task last "
+            "changed are excluded and listed in `results/DIFFICULTY.md` (each of those passed the "
+            "grader of its day or gave no answer), and the one failed Opus attempt "
+            "passed once a harness bug was fixed and it was graded again (case study 6).",
             "",
             "| agent and model | tasks | attempts per task | attempts passed "
             "| tasks easy / mixed / hard |",
