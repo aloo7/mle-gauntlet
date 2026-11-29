@@ -11,6 +11,7 @@ This raises the bar. It is not a security boundary: run untrusted code in a cont
 from __future__ import annotations
 
 import ast
+import string
 
 
 def _words(text: str) -> frozenset[str]:
@@ -22,7 +23,7 @@ ALLOWED_ROOTS = _words(
     """__future__ abc array base64 binascii bisect cmath collections concurrent contextlib copy
     dataclasses datetime decimal difflib enum fractions functools hashlib heapq hmac io
     itertools json logging math numbers numpy operator queue random re secrets statistics
-    string struct textwrap threading time torch triton types typing typing_extensions
+    struct textwrap threading time torch triton types typing typing_extensions
     unicodedata uuid warnings weakref zlib"""
 )
 # Modules a solution may import only for these names.
@@ -33,6 +34,11 @@ LIMITED: dict[str, frozenset[str]] = {
     ),
     "os": frozenset({"cpu_count"}),
     "gc": frozenset({"collect", "disable", "enable", "isenabled"}),
+    # Formatter().get_field is an unscreened getattr.
+    "string": _words(
+        """ascii_letters ascii_lowercase ascii_uppercase capwords digits hexdigits octdigits
+    printable punctuation whitespace"""
+    ),
 }
 DENIED_NAMES = _words(
     """__builtins__ __file__ __import__ __loader__ __spec__ breakpoint compile eval exec
@@ -40,12 +46,15 @@ DENIED_NAMES = _words(
 )
 # Attribute names that lead to the interpreter, to files, or to another module's internals.
 DENIED_ATTRIBUTES = _words(
-    """DataSource FileIO SourceFileLoader TorchDispatchMode TorchFunctionMode _C _builtins
-    _ctypes _getframe _os _python_dispatch _sys ag_frame atexit attrgetter builtins classes
-    cpp_extension cr_frame ctypes ctypeslib distributed f2py f_back f_builtins f_globals
-    f_locals fromfile gc genfromtxt gi_frame hub importlib inspect linecache load_library
-    loadtxt marshal memmap methodcaller mro multiprocessing open open_code open_memmap os
-    overrides pickle savetxt serialization signal subprocess sys tb_frame tofile traceback"""
+    """DataSource FileHandler FileIO SourceFileLoader TorchDispatchMode TorchFunctionMode _C
+    _builtins _ctypes _getframe _os _python_dispatch _sys ag_frame atexit attrgetter
+    builtins classes cpp_extension cr_frame ctypes ctypeslib distributed f2py f_back
+    f_builtins f_globals f_locals format_map formatwarning from_file fromfile fromregex gc
+    genfromtxt get_type_hints gi_frame handlers hub importlib inspect linecache
+    load_library loadtxt marshal memmap methodcaller mro multiprocessing open open_code
+    open_memmap os overrides pickle savetxt serialization showwarning signal
+    singledispatch singledispatchmethod subprocess sys tb_frame tofile traceback
+    warn_explicit"""
 )
 # Denied only under one library: `self.load()` is fine, `np.load()` reads a file.
 DENIED_UNDER: dict[str, frozenset[str]] = {
@@ -86,12 +95,24 @@ def attribute_problem(name: str) -> str:
     return ""
 
 
+def _plain_template(node: ast.expr) -> bool:
+    """A string literal whose fields name no attribute, so `format` is no getattr."""
+    if not (isinstance(node, ast.Constant) and isinstance(node.value, str)):
+        return False
+    try:
+        fields = [f or "" for _, f, _, _ in string.Formatter().parse(node.value)]
+        fields += [s for _, _, s, _ in string.Formatter().parse(node.value) if s and "{" in s]
+    except ValueError:
+        return False
+    return not any(c in f for f in fields for c in ".[")
+
+
 class _Screen(ast.NodeVisitor):
     def __init__(self) -> None:
         self.problems: list[str] = []
         self.modules: dict[str, str] = {}  # local name -> library it was imported from
-        self.limited: dict[str, str] = {}  # local name -> sys, os or gc
-        self.excused: set[int] = set()  # Name nodes that are the root of an allowed access
+        self.limited: dict[str, str] = {}  # local name -> a module of LIMITED
+        self.excused: set[int] = set()  # nodes already found to be an allowed access
 
     def refuse(self, node: ast.AST, why: str) -> None:
         self.problems.append(f"line {getattr(node, 'lineno', 0)}: {why}")
@@ -149,6 +170,8 @@ class _Screen(ast.NodeVisitor):
         why = attribute_problem(node.attr)
         if why:
             self.refuse(node, why)
+        elif node.attr == "format" and id(node) not in self.excused:
+            self.refuse(node, "str.format with a template that is not a plain literal")
         else:
             library = self.modules.get(self._root(base), "")
             if node.attr in DENIED_UNDER.get(library, ()):
@@ -179,6 +202,8 @@ class _Screen(ast.NodeVisitor):
             args = node.args
             if not (len(args) == 1 and isinstance(args[0], ast.Name) and args[0].id == "self"):
                 self.refuse(node, "vars of something other than self")
+        if isinstance(fn, ast.Attribute) and fn.attr == "format" and _plain_template(fn.value):
+            self.excused.add(id(fn))
         self.generic_visit(node)
 
     def visit_MatchClass(self, node: ast.MatchClass) -> None:

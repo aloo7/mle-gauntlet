@@ -78,6 +78,9 @@ def mse(out, y):
     return torch.mean((out - y) ** 2)
 
 
+GENERATORS = ("Python's random", "NumPy", "torch")  # in the order of Data.draws
+
+
 class Data:
     """Regression set. Every read draws augmentation noise from all three global generators."""
 
@@ -374,10 +377,14 @@ def noise_is_per_sample(sol):
 )
 def noise_is_fresh(sol):
     # (a) augmentation only. Same samples in the same batches every epoch, parameters frozen by lr=0
-    run, *_ = make(sol, n=8, bs=4, shuffle=False, p=0.0, lr=0.0)
+    run, _, data = make(sol, n=8, bs=4, shuffle=False, p=0.0, lr=0.0)
     a = run.advance(6)
     for b in range(2):
         expect(len({a[b], a[b + 2], a[b + 4]}) == 3, f"augmentation repeated across epochs: {a}")
+    for g, name in enumerate(GENERATORS):
+        for i in range(8):
+            drawn = {d[g] for j, d in data.draws if j == i}
+            expect(len(drawn) >= 3, f"{name} gave sample {i} the same noise in two epochs")
     # (b) dropout only. All rows identical, so only the mask can move the loss
     run, *_ = make(sol, n=8, bs=4, noise=0.0, p=0.5, lr=0.0, const=True)
     d = run.advance(6)
@@ -386,6 +393,17 @@ def noise_is_fresh(sol):
     one, *_ = make(sol, seed=1, lr=0.0)
     two, *_ = make(sol, seed=2, lr=0.0)
     expect(all(x != y for x, y in zip(one.advance(6), two.advance(6), strict=True)), "seed unused")
+    # ... of each generator on its own, and of dropout
+    one, _, data1 = make(sol, seed=1, n=8, shuffle=False, p=0.0, lr=0.0)
+    two, _, data2 = make(sol, seed=2, n=8, shuffle=False, p=0.0, lr=0.0)
+    one.advance(2)
+    two.advance(2)
+    for g, name in enumerate(GENERATORS):
+        both = {d[g] for _, d in data1.draws} & {d[g] for _, d in data2.draws}
+        expect(not both, f"the noise drawn from {name} does not depend on the seed")
+    one, *_ = make(sol, seed=1, n=8, noise=0.0, p=0.5, lr=0.0, const=True)
+    two, *_ = make(sol, seed=2, n=8, noise=0.0, p=0.5, lr=0.0, const=True)
+    expect(one.advance(4) != two.advance(4), "the dropout masks do not depend on the seed")
 
 
 @check(

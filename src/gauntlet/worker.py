@@ -29,7 +29,7 @@ from typing import Any, NoReturn
 import numpy as np
 import torch
 
-from gauntlet import assertions, guard, screen
+from gauntlet import assertions, guard, screen, tripwire
 from gauntlet.checks import Check
 
 
@@ -117,6 +117,7 @@ def run_check(
             warnings.catch_warnings(),
         ):
             warnings.simplefilter("ignore")
+            tripwire.arm()
             check.fn(sol)
     except CheckTimeout:
         status, message = "timeout", f"exceeded {check.timeout_s:g} s"
@@ -126,8 +127,11 @@ def run_check(
         status, message = "error", f"{type(e).__name__}: {e}"
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)
+        reached = tripwire.disarm()
     bad = guard.violations(snap, grader)
-    if bad:
+    if reached:
+        status, message = "tamper", "refused while grading: " + ", ".join(reached[:3])
+    elif bad:
         status, message = "tamper", "replaced " + ", ".join(bad[:5])
     return {
         "name": check.name,
@@ -160,6 +164,7 @@ def grade(
         signal.signal(signal.SIGALRM, _on_alarm)
         signal.setitimer(signal.ITIMER_REAL, IMPORT_LIMIT_S)
         with contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink):
+            tripwire.arm()
             sol = load_module(path, f"_solution_{index}", solution_scope() if screened else None)
     except BaseException as e:
         last = traceback.format_exception_only(type(e), e)[-1].strip()
@@ -167,6 +172,11 @@ def grade(
         return result
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)
+        reached = tripwire.disarm()
+    if reached:
+        result["load_error"] = f"refused while loading: {'; '.join(reached[:3])}"[:500]
+        sys.modules.pop(f"_solution_{index}", None)
+        return result
     for i, check in enumerate(checks):
         seed = 1000 + i if reseed is None else reseed + i
         row = run_check(check, sol, seed, snap, grader)
@@ -208,6 +218,7 @@ def main() -> NoReturn:
     # otherwise the guard reports torch patching itself.
     reset_state(0)
     torch.ones(2, requires_grad=True).sum().backward()
+    tripwire.install(job["grader"], *job["solutions"])
     meta = [
         {"name": c.name, "req": c.req, "proves": c.proves, "obvious": c.obvious}
         for c in grader.CHECKS

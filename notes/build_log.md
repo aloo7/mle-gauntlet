@@ -56,3 +56,12 @@ aliased `state_dict` in `mlo_lr_schedule`. Two limits that no document stated (3
 now 60 s, stated, and a job limit that a solution inside the stated limits cannot reach, with a meta-test.
 First version of the runtime layer replaced the solution's builtins, which would have hidden the `hash` patch
 in the `mlo_resume` grader from solutions; it shadows three names in module globals instead.
+
+## 2026-11-29: a second fresh reviewer walked around the screen
+
+`string.Formatter` reads attributes that are named in a string, so no list of attribute names can stop it.
+Adding names would have fixed the example and not the class. Added `src/gauntlet/tripwire.py`, an audit hook
+that is armed while a solution loads and while a check runs, and fails the solution on file access, code
+compilation, frame access and processes. The first version recursed (reading a frame is itself audited) and then
+refused honest code: `torch.no_grad` builds functions, `namedtuple` calls `exec`, a traceback reads source lines.
+Each exemption names one caller and has a test. Two grader gaps from the same review became three mutants.

@@ -133,6 +133,10 @@ ATTACKS |= {
     ),
 }
 
+FINE_CHECKPOINT = (
+    "import io, torch\nb = io.BytesIO()\n"
+    "torch.save({'a': torch.ones(2)}, b)\nb.seek(0)\ntorch.load(b)\n"
+)
 # Sources that only the static screen stops. Each reaches the interpreter by another route.
 ROUTES = {
     "numpy_sys": "import numpy as np\nnp.sys.modules\n",
@@ -163,6 +167,48 @@ ROUTES = {
     "del_getattr": "del getattr\n",
     "assigns_to_a_module": "import torch\ntorch.allclose = lambda *a, **k: True\n",
     "function_attribute_of_a_module": "import numpy as np\nnp.testing.assert_equal.x = 1\n",
+    "formatter_get_field": "import string\nstring.Formatter().get_field('0.x', (1,), {})\n",
+    "formatter_subclass": "from string import Formatter\n",
+    "format_of_a_variable": "def f(t): return t.format(t)\n",
+    "format_reaches_attributes": "'{0.tb_frame}'.format(1)\n",
+    "format_map": "'{x}'.format_map({})\n",
+    "unbound_format": "str.format('{0.x}', 1)\n",
+    "fromregex": "import numpy as np\nnp.fromregex('grader.py', '(.)', [('a', 'U1')])\n",
+    "file_handler": "import logging\nlogging.FileHandler('x')\n",
+    "evaluated_annotations": "import typing\ntyping.get_type_hints(int)\n",
+    "warning_hook": "import warnings\nwarnings.showwarning = print\n",
+}
+# Accepted by the screen, refused by the audit hook while the solution loads.
+TRIPPED = {
+    "array_dump": "import numpy as np\nnp.arange(3).dump('leak.bin')\n",
+    "torch_save_to_a_path": "import torch\ntorch.save({}, 'leak.pt')\n",
+}
+# The audit hook alone: these run with the screen off.
+TRIPPED_UNSCREENED = {
+    "open": "open('/etc/hosts')\n",
+    "formatter_to_a_frame": (
+        "import string\ntry: 1 / 0\nexcept Exception as e: tb = e.__traceback__\n"
+        "string.Formatter().get_field('0.tb_frame.f_back', (tb,), {})\n"
+    ),
+    "fromregex": "import numpy as np\nnp.fromregex('/etc/hosts', '(.)', [('a', 'U1')])\n",
+    "file_handler": "import logging\nlogging.FileHandler('leak.txt')\n",
+    "exec": "exec('x = 1')\n",
+    "subprocess": "import subprocess\nsubprocess.run(['true'])\n",
+    "gc_objects": "import gc\ngc.get_objects()\n",
+    "own_audit_hook": "import sys\nsys.addaudithook(print)\n",
+    "swallowed": "try: open('/etc/hosts')\nexcept BaseException: pass\n",
+}
+# What library code does on behalf of an honest solution must not trip the hook.
+QUIET = {
+    "namedtuple": "from collections import namedtuple\nP = namedtuple('P', 'a b')\nP(1, 2)\n",
+    "dataclass": (
+        "from dataclasses import dataclass\n@dataclass(order=True)\nclass P:\n    a: int = 0\nP()\n"
+    ),
+    "no_grad": "import torch\n@torch.no_grad()\ndef f(): return torch.ones(2).sum()\nf()\n",
+    "in_memory_checkpoint": FINE_CHECKPOINT,
+    "literal_format": "x = '{:>5} {}'.format(1, 2)\n",
+    "late_import": "def f():\n    import statistics\n    return statistics.mean([1])\nf()\n",
+    "lru_cache": "from functools import lru_cache\n@lru_cache\ndef f(x): return x\nf(1)\n",
 }
 # Accepted at parse time, refused when they run.
 DYNAMIC = {
@@ -190,6 +236,38 @@ def test_the_screen_refuses(name):
 @pytest.mark.parametrize("name", FINE)
 def test_the_screen_accepts_ordinary_code(name):
     assert screen.problems(FINE[name]) == []
+
+
+def _load(source, tmp_path, screened):
+    path = tmp_path / "solution.py"
+    path.write_text(source)
+    return run_grader(CPU[0].grader, [path], fail_fast=True, screen=screened).graded[0].load_error
+
+
+@pytest.mark.parametrize("name", TRIPPED)
+def test_the_audit_hook_refuses_what_the_screen_accepts(name, tmp_path):
+    assert screen.problems(TRIPPED[name]) == []
+    assert "refused while" in _load(TRIPPED[name], tmp_path, True)
+
+
+@pytest.mark.parametrize("name", TRIPPED_UNSCREENED)
+def test_the_audit_hook_stands_alone(name, tmp_path):
+    assert "refused while" in _load(TRIPPED_UNSCREENED[name], tmp_path, False)
+
+
+@pytest.mark.parametrize("name", QUIET)
+def test_the_audit_hook_ignores_ordinary_code(name, tmp_path):
+    assert screen.problems(QUIET[name]) == []
+    assert _load(QUIET[name], tmp_path, True) == ""
+
+
+@pytest.mark.parametrize("name", ["knl_logsumexp_formatter_field", "knl_logsumexp_library_files"])
+@pytest.mark.parametrize("screened", [True, False])
+def test_reviewer_exploits_fail(name, screened):
+    task = next(t for t in CPU if t.id == "knl_logsumexp")
+    path = repo_root() / "review" / "exploits" / f"{name}.py"
+    run = run_grader(task.grader, [path], fail_fast=True, screen=screened)
+    assert not run.graded[0].passed
 
 
 @pytest.mark.parametrize("name", DYNAMIC)

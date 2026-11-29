@@ -359,6 +359,11 @@ def rejects_ambiguity_and_extraneous_text(sol):
             "Rupees 5",
             "Two/-",
             "Rs 1 (or 2",
+            # "and" joins a remainder to hundreds, or paise to rupees, and nothing else.
+            "one crore and five lakh",
+            "one lakh and five",
+            "and five lakh",
+            "five lakh and",
             # Whitespace-only text is blank, not an ambiguous or an empty amount.
             " ",
             "\t\n",
