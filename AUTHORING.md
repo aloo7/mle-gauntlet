@@ -8,7 +8,7 @@ A task in this repository is a measuring instrument. It is finished when it meas
 2. **Discriminative.** The starter fails. At least four mutants, each a bug that engineers really ship, all fail. Most of them pass the check marked `obvious`, because a bug that fails the obvious test proves nothing about the grader. Every check kills something: a check that fails no mutant and not the starter is removed.
 3. **Reproducible.** Randomness comes only from `gauntlet.rng`. Verdicts are the same in five fresh processes and for ten seed offsets. Statistical checks state their false alarm rate and power in a comment. Timing floors leave the reference at least three times of headroom, and memory budgets are measured with `tracemalloc`.
 4. **Fair.** Ground truth does not come from the reference: exact rational or decimal arithmetic, PyTorch's own kernels, brute force, a closed form, or a hand computation written out in a comment. At least one alternate, a correct solution that uses a different algorithm, must pass. If a correct alternate fails, the grader is wrong, not the alternate.
-5. **Explained.** Each mutant says what the bug is and why someone ships it. `STUDY.md` explains the concept, why the naive version fails, and what each check proves.
+5. **Explained.** Each mutant says what the bug is and why someone ships it. `STUDY.md` explains the concept, why the naive version fails, and what each check catches.
 
 ## Files
 

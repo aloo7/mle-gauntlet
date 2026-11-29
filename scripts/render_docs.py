@@ -114,12 +114,13 @@ def headline() -> str:
             "`grep -c '^@given' tests/properties/*.py`",
         ),
         (
-            "Seeds swept per reference and alternate, failures",
+            f"Seeds swept per reference and alternate ({len(sweep)} CPU tasks), failures",
             f"{seeds} seeds, {sweep_fails} failures",
             "`python scripts/seed_sweep.py --write`",
         ),
         (
-            "Automatic mutants killed (a seeded sample of up to 60 single edits per reference)",
+            "Automatic mutants killed (a seeded sample of up to 60 single edits per reference, "
+            f"on the {len(auto)} CPU tasks; the Triton kernel is not swept)",
             f"{killed} of {graded}; each survivor is read, explained and categorised in "
             "results/automutate_triage.json",
             "`python -m gauntlet automutate`",
@@ -185,8 +186,9 @@ written another way, and planted bugs. The grader must accept every correct solu
 kill every bug, and a check that catches nothing fails the build. Current result: \
 {tot["killed"]} of {tot["mutants"]} planted bugs killed, {tot["alternates_accepted"]} of \
 {tot["alternates"]} alternates accepted. Truth comes from exact arithmetic, brute force \
-or closed forms, never from the reference. Automatic one-token edits of every reference \
-left {survivors} survivors, and each one has a written explanation.
+or closed forms, never from the reference. Automatic one-token edits of the {len(auto)} \
+CPU references (all but the Triton kernel) left {survivors} survivors, and each one has a \
+written explanation.
 
 Review work: five deliberately broken tasks (loose grader, impossible tolerance, hidden \
 requirement, flaky check, wrong reference). The audit flags \
@@ -228,7 +230,7 @@ def hero() -> str:
         (f"{tot['killed']} / {tot['mutants']}", "planted bugs killed"),
         (f"{tot['alternates_accepted']} / {tot['alternates']}", "correct alternates accepted"),
         (f"{tot['tasks']} tasks", f"in {camps()} camps"),
-        (f"{killed} / {graded}", "automatic mutants killed"),
+        (f"{killed} / {graded}", f"automatic mutants killed on {len(auto)} CPU tasks"),
         (f"{opus['passes']} / {opus['attempts']}", "attempts passed by Claude Opus 5.5"),
     ]
     return " · ".join(f"**{a}** {b}" for a, b in cells)
@@ -311,7 +313,8 @@ def fig_automutate() -> str:
     reasons = "; ".join(f"{n} {c}" for c, n in sorted(counts.items(), key=lambda kv: -kv[1]))
     return picture(
         "automutate",
-        f"Bar chart: {killed} of {graded} automatic single-edit mutants of the references are "
+        f"Bar chart: {killed} of {graded} automatic single-edit mutants of the {len(auto)} CPU "
+        "references are "
         f"killed. The {graded - killed} survivors, by reason: {reasons}.",
     )
 
@@ -349,10 +352,10 @@ def findings() -> str:
     ]
     return "\n".join(
         [
-            "**Question.** Once a task is fully specified and its grader is proven against "
-            "planted bugs, does it still separate frontier coding agents?",
+            "**Question.** Once a task is fully specified and its grader has killed every "
+            "planted bug, does it still separate frontier coding agents?",
             "",
-            f"**Method.** {tot['tasks']} tasks, graders proven on {tot['mutants']} planted bugs "
+            f"**Method.** {tot['tasks']} tasks, graders checked on {tot['mutants']} planted bugs "
             f"and {tot['alternates']} alternate solutions. Each agent got `TASK.md` and "
             "`starter.py` in a fresh sandbox, after a probe confirmed it could not read the "
             "reference, grader or mutants. Pass@1 per task with a 95% Wilson interval. Only valid "

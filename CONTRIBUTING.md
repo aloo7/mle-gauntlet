@@ -29,7 +29,7 @@ python scripts/render_docs.py && python scripts/make_figures.py
 
 ## House rules
 
-- Nobody types a number into `README.md` or `EVIDENCE_REPORT.md`: numbers are written into `results/` by a script and copied into the documents by `scripts/render_docs.py`. CI fails when they disagree.
+- Nobody types a result into a generated block of `README.md` or `EVIDENCE_REPORT.md` (the parts between `<!-- begin: -->` and `<!-- end: -->` markers): those numbers are written into `results/` by a script and copied in by `scripts/render_docs.py`, and CI fails when they disagree. A number in the surrounding prose names the command or file that reproduces it.
 - No en or em dashes anywhere, including generated files; CI checks the whole tree.
 - No real data, no network access at grading time, and no new runtime dependencies without a reason in the pull request.
 - Coding agents are welcome, as they were for most of this repository (`HOW_I_WORK.md`). The gates decide what is accepted, whoever wrote it.

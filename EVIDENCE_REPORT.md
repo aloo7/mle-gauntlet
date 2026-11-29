@@ -19,8 +19,8 @@ Generated from `results/*.json` by `python scripts/render_docs.py`.
 | Correct alternate solutions, written another way, accepted | 30 of 30 | `TRITON_INTERPRET=1 python -m gauntlet validate` |
 | Machine for the rows above | Linux-6.18.44-fc-v880-x86_64-with-glibc2.39, Python 3.12.3, NumPy 2.5.5, torch 2.15.0+cu132 | `TRITON_INTERPRET=1 python -m gauntlet validate` |
 | Hypothesis property tests (`@given`) in tests/properties | 110 | `grep -c '^@given' tests/properties/*.py` |
-| Seeds swept per reference and alternate, failures | 20 seeds, 0 failures | `python scripts/seed_sweep.py --write` |
-| Automatic mutants killed (a seeded sample of up to 60 single edits per reference) | 1360 of 1464; each survivor is read, explained and categorised in results/automutate_triage.json | `python -m gauntlet automutate` |
+| Seeds swept per reference and alternate (25 CPU tasks), failures | 20 seeds, 0 failures | `python scripts/seed_sweep.py --write` |
+| Automatic mutants killed (a seeded sample of up to 60 single edits per reference, on the 25 CPU tasks; the Triton kernel is not swept) | 1360 of 1464; each survivor is read, explained and categorised in results/automutate_triage.json | `python -m gauntlet automutate` |
 | Flawed review tasks flagged by the audit | 5 of 5 | `python -m gauntlet audit --root review/flawed` |
 | claude-haiku-5-5 (Claude Code, high effort): attempts passed | 46 of 48 (mean pass@1 0.96; tasks: 24 easy, 0 mixed, 1 hard) | `python scripts/difficulty.py` |
 | claude-opus-5-5 (Claude Code, high effort): attempts passed | 75 of 75 (mean pass@1 1.00; tasks: 25 easy, 0 mixed, 0 hard) | `python scripts/difficulty.py` |
@@ -201,7 +201,7 @@ Five tasks under `review/flawed/` were broken on purpose, one defect each. Full 
 **In 20 seconds.** From n attempts with c passes, the unbiased chance that k picks contain a pass is one minus the chance that all k are failures, without replacement. To compare two models you resample problems, the same problems for both.
 1. *Why not 1 minus (1 minus p) to the k?* That formula is for drawing with replacement. Putting the estimate c over n into it is biased for small n.
 2. *Why pair the models?* Easy and hard problems move both models together. Pairing removes that shared noise, and independent resampling throws the information away.
-3. *How many attempts are enough?* Three per task gives a wide interval, which I print. To separate two close models I would add problems before attempts, because problems are the unit of uncertainty.
+3. *How many attempts are enough?* Three per task gives a wide interval, and the tables print it. To separate two close models I would add problems before attempts, because problems are the unit of uncertainty.
 
 ### dat_minhash
 **In 20 seconds.** You cannot compare every pair in a web-scale corpus. MinHash makes a short signature whose matching fraction estimates set overlap, banding proposes pairs, and the exact overlap decides.
@@ -231,7 +231,7 @@ Five tasks under `review/flawed/` were broken on purpose, one defect each. Full 
 * Attempts lost to infrastructure (time-outs of the service, exhausted credits) and attempts made against an older version of a task are excluded and not counted as passes or failures.
 * Transcripts are scrubbed by a program that removes anything that looks like an email address, a key or a home path. It also removed some matrix-multiply code that looked like an email address. The graded solutions are stored unscrubbed.
 * Solutions share a process with the checks. The screen, the audit hook, the guard and the private result channel stop the attacks in `tests/test_cheats.py`. Three fresh reviewers in a row forged a pass, each after the fixes for the one before. They are not a security boundary against a determined attacker.
-* The fixes made after the third review were tested by scripts and not by a fourth independent reviewer, because the project had reached its usage cap. So no review pass has yet come back empty.
+* The fixes made after the third review were tested by scripts and not by a fourth reviewer during the build, because the project had reached its usage cap. Later reviewer agents read the repository on 2026-11-29 while these documents were revised; one of them found the frame-walk route in case study 7, now kept as a strict expected-failure test. No review of the harness has yet come back empty.
 * Automatic mutants cover small edits. They do not prove the absence of a wrong rule shared by the spec and the grader.
 
 ## One-paragraph summary
@@ -242,7 +242,7 @@ mle-gauntlet (https://github.com/aloo7/mle-gauntlet, MIT)
 
 An open source suite of 26 ML engineering tasks in 7 camps: inference, evaluation, data, retrieval, MLOps, compression and GPU/kernel work. I designed it around one question: how do you know that a PASS means something?
 
-Each task has a spec, a broken starter, a reference, at least one correct solution written another way, and planted bugs. The grader must accept every correct solution and kill every bug, and a check that catches nothing fails the build. Current result: 295 of 295 planted bugs killed, 30 of 30 alternates accepted. Truth comes from exact arithmetic, brute force or closed forms, never from the reference. Automatic one-token edits of every reference left 104 survivors, and each one has a written explanation.
+Each task has a spec, a broken starter, a reference, at least one correct solution written another way, and planted bugs. The grader must accept every correct solution and kill every bug, and a check that catches nothing fails the build. Current result: 295 of 295 planted bugs killed, 30 of 30 alternates accepted. Truth comes from exact arithmetic, brute force or closed forms, never from the reference. Automatic one-token edits of the 25 CPU references (all but the Triton kernel) left 104 survivors, and each one has a written explanation.
 
 Review work: five deliberately broken tasks (loose grader, impossible tolerance, hidden requirement, flaky check, wrong reference). The audit flags 5 of 5 without being told where to look, and REVIEWS.md has the fix for each.
 

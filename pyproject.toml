@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "mle-gauntlet"
 version = "0.1.0"
-description = "ML engineering tasks whose graders are proven against planted bugs before coding agents are measured on them."
+description = "ML engineering tasks whose graders are checked against planted bugs before coding agents are measured on them."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }

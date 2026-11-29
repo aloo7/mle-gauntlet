@@ -4,10 +4,10 @@
 [![license: MIT](https://img.shields.io/badge/license-MIT-0F4C81.svg)](LICENSE)
 [![python 3.11 | 3.12](https://img.shields.io/badge/python-3.11%20%7C%203.12-0F4C81.svg)](pyproject.toml)
 
-ML engineering tasks whose graders must prove themselves against planted bugs before any coding agent is measured on them.
+ML engineering tasks whose graders must kill every planted bug, and accept correct solutions written another way, before any coding agent is measured on them.
 
 <!-- begin:hero -->
-**295 / 295** planted bugs killed · **30 / 30** correct alternates accepted · **26 tasks** in 7 camps · **1360 / 1464** automatic mutants killed · **75 / 75** attempts passed by Claude Opus 5.5
+**295 / 295** planted bugs killed · **30 / 30** correct alternates accepted · **26 tasks** in 7 camps · **1360 / 1464** automatic mutants killed on 25 CPU tasks · **75 / 75** attempts passed by Claude Opus 5.5
 <!-- end:hero -->
 
 ### Start here in 60 seconds
@@ -18,7 +18,7 @@ pip install torch --index-url https://download.pytorch.org/whl/cpu   # CPU build
 pip install -e ".[dev]"
 python -m gauntlet grade knl_logsumexp tasks/knl_logsumexp/reference.py                # PASS
 python -m gauntlet grade knl_logsumexp tasks/knl_logsumexp/mutants/textbook_shift.py   # FAIL
-python -m gauntlet validate knl_logsumexp   # prove this grader against all its planted bugs
+python -m gauntlet validate knl_logsumexp   # check this grader against all its planted bugs
 ```
 
 The second command grades the log-sum-exp "trick in every tutorial": it subtracts the maximum, so it never overflows and looks finished, but it loses most of its precision when the answer is close to zero. The grader names each check that caught it, the input, the exact value and the error in ulps.
@@ -26,7 +26,7 @@ The second command grades the log-sum-exp "trick in every tutorial": it subtract
 ### For reviewers: a 5-minute tour
 
 1. **The verdict path** in [Architecture](#architecture), then `src/gauntlet/worker.py` and `src/gauntlet/runner.py`: how a PASS gets out of a process that also runs untrusted code.
-2. **One task end to end:** [`tasks/knl_logsumexp/`](tasks/knl_logsumexp): `TASK.md` (the spec), `grader.py` (each check says what it proves), `mutants/` (each bug states why it is plausible), `STUDY.md`.
+2. **One task end to end:** [`tasks/knl_logsumexp/`](tasks/knl_logsumexp): `TASK.md` (the spec), `grader.py` (each check says what it catches), `mutants/` (each bug states why it is plausible), `STUDY.md`.
 3. **[`MUTATION_REPORT.md`](MUTATION_REPORT.md):** which check kills which planted bug, for every task.
 4. **[`CASE_STUDIES.md`](CASE_STUDIES.md):** seven bugs caught in this repository's own work, by the harness, by the builders and by reviewer agents, including four forged passes.
 5. **[`review/REVIEWS.md`](review/REVIEWS.md)** and **[`results/DIFFICULTY.md`](results/DIFFICULTY.md):** reviews of five deliberately broken tasks, and the agent study with its intervals.
@@ -89,7 +89,7 @@ A check marked `obvious` is the test most people would write first. Most planted
 <!-- begin:fig_automutate -->
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/figures/automutate-dark.svg">
-  <img alt="Bar chart: 1360 of 1464 automatic single-edit mutants of the references are killed. The 104 survivors, by reason: 40 a check that is repeated elsewhere; 22 exact at the precision in use; 18 a special case the general path already handles; 14 equivalent order, symmetry or placeholder; 9 changes cost or a safe default, not results; 1 outside what the spec tests." src="docs/figures/automutate-light.svg">
+  <img alt="Bar chart: 1360 of 1464 automatic single-edit mutants of the 25 CPU references are killed. The 104 survivors, by reason: 40 a check that is repeated elsewhere; 22 exact at the precision in use; 18 a special case the general path already handles; 14 equivalent order, symmetry or placeholder; 9 changes cost or a safe default, not results; 1 outside what the spec tests." src="docs/figures/automutate-light.svg">
 </picture>
 <!-- end:fig_automutate -->
 
@@ -107,7 +107,7 @@ A check marked `obvious` is the test most people would write first. Most planted
 </picture>
 <!-- end:fig_performance -->
 
-The baselines are deliberately naive (the full-attention baseline keeps three score-sized arrays alive, and the logsumexp baseline is a Decimal loop), so these show what each reference avoids, not a speedup over a careful implementation. Timings come from one machine and move with it; the memory rows are tracemalloc peaks and reproduce exactly.
+The baselines are deliberately naive (the full-attention baseline keeps three score-sized arrays alive, and the logsumexp baseline is a Decimal loop), so these show what each reference avoids, not a speedup over a careful implementation. Timings come from one machine and move with it. The peak memory figures are tracemalloc peaks and reproduce exactly; the largest-difference figures are floating-point rounding and can change on another machine (the attention row gives 9.7e-17 instead of 7.5e-16 on Linux x86_64 with Python 3.12.3, `python scripts/performance.py`), always far inside the tolerance.
 
 <!-- begin:headline -->
 | result | value | command |
@@ -118,8 +118,8 @@ The baselines are deliberately naive (the full-attention baseline keeps three sc
 | Correct alternate solutions, written another way, accepted | 30 of 30 | `TRITON_INTERPRET=1 python -m gauntlet validate` |
 | Machine for the rows above | Linux-6.18.44-fc-v880-x86_64-with-glibc2.39, Python 3.12.3, NumPy 2.5.5, torch 2.15.0+cu132 | `TRITON_INTERPRET=1 python -m gauntlet validate` |
 | Hypothesis property tests (`@given`) in tests/properties | 110 | `grep -c '^@given' tests/properties/*.py` |
-| Seeds swept per reference and alternate, failures | 20 seeds, 0 failures | `python scripts/seed_sweep.py --write` |
-| Automatic mutants killed (a seeded sample of up to 60 single edits per reference) | 1360 of 1464; each survivor is read, explained and categorised in results/automutate_triage.json | `python -m gauntlet automutate` |
+| Seeds swept per reference and alternate (25 CPU tasks), failures | 20 seeds, 0 failures | `python scripts/seed_sweep.py --write` |
+| Automatic mutants killed (a seeded sample of up to 60 single edits per reference, on the 25 CPU tasks; the Triton kernel is not swept) | 1360 of 1464; each survivor is read, explained and categorised in results/automutate_triage.json | `python -m gauntlet automutate` |
 | Flawed review tasks flagged by the audit | 5 of 5 | `python -m gauntlet audit --root review/flawed` |
 | claude-haiku-5-5 (Claude Code, high effort): attempts passed | 46 of 48 (mean pass@1 0.96; tasks: 24 easy, 0 mixed, 1 hard) | `python scripts/difficulty.py` |
 | claude-opus-5-5 (Claude Code, high effort): attempts passed | 75 of 75 (mean pass@1 1.00; tasks: 25 easy, 0 mixed, 0 hard) | `python scripts/difficulty.py` |
@@ -150,9 +150,9 @@ The baselines are deliberately naive (the full-attention baseline keeps three sc
 ### Findings
 
 <!-- begin:findings -->
-**Question.** Once a task is fully specified and its grader is proven against planted bugs, does it still separate frontier coding agents?
+**Question.** Once a task is fully specified and its grader has killed every planted bug, does it still separate frontier coding agents?
 
-**Method.** 26 tasks, graders proven on 295 planted bugs and 30 alternate solutions. Each agent got `TASK.md` and `starter.py` in a fresh sandbox, after a probe confirmed it could not read the reference, grader or mutants. Pass@1 per task with a 95% Wilson interval. Only valid attempts count: attempts that hit a network error or ran before the task last changed are excluded and listed in `results/DIFFICULTY.md` (each of those passed the grader of its day or gave no answer), and the one failed Opus attempt passed once a harness bug was fixed and it was graded again (case study 6).
+**Method.** 26 tasks, graders checked on 295 planted bugs and 30 alternate solutions. Each agent got `TASK.md` and `starter.py` in a fresh sandbox, after a probe confirmed it could not read the reference, grader or mutants. Pass@1 per task with a 95% Wilson interval. Only valid attempts count: attempts that hit a network error or ran before the task last changed are excluded and listed in `results/DIFFICULTY.md` (each of those passed the grader of its day or gave no answer), and the one failed Opus attempt passed once a harness bug was fixed and it was graded again (case study 6).
 
 | agent and model | tasks | attempts per task | attempts passed | tasks easy / mixed / hard |
 |---|---|---|---|---|
@@ -249,7 +249,7 @@ git clone https://github.com/aloo7/mle-gauntlet && cd mle-gauntlet
 pip install torch --index-url https://download.pytorch.org/whl/cpu   # CPU PyTorch is enough
 pip install -e ".[dev,gpu]"                 # the gpu extra adds Triton (Linux only)
 python -m gauntlet list                     # tasks, camps and difficulty labels
-python -m gauntlet validate --jobs 4        # prove every CPU grader against its mutants
+python -m gauntlet validate --jobs 4        # check every CPU grader against its mutants
 TRITON_INTERPRET=1 python -m gauntlet validate --jobs 4   # all tasks, Triton on its CPU interpreter
 python -m gauntlet audit --root review/flawed   # find the planted flaws in five broken tasks
 python -m gauntlet automutate knl_logsumexp     # seeded single edits of one reference
@@ -266,7 +266,7 @@ python scripts/difficulty.py                # rebuild results/DIFFICULTY.md from
 
 ## How it's verified
 
-| CI job | what it proves |
+| CI job | what it checks |
 |---|---|
 | `lint` | ruff, formatting, `mypy --strict`, every generated block and chart matches `results/`, no en or em dashes anywhere |
 | `test` (Python 3.11 and 3.12) | every CPU grader passes the validate gate; meta-tests on every task, attacks on the harness, Hypothesis property tests of every reference |

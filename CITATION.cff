@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use these tasks, graders or the validation method, please cite the repository."
-title: "mle-gauntlet: ML engineering tasks with graders proven against planted bugs"
+title: "mle-gauntlet: ML engineering tasks with graders checked against planted bugs"
 type: software
 authors:
   - family-names: Tiwary
