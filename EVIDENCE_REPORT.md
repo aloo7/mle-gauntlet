@@ -35,7 +35,7 @@ Full text in [CASE_STUDIES.md](CASE_STUDIES.md). Reproduce with `python scripts/
 
 6. **The only failed agent attempt was our bug.** One Opus attempt failed a memory check after a run of passes. The solution was correct but slow, and a default time limit in the grader, never stated in the task, had killed it. The limit is now a hang guard with a meta-test, every saved solution was graded again, and the false failure was removed even though it was the only number that made the suite look hard.
 
-7. **A forged pass.** A fresh reviewer, told to break the repository, got a full PASS from two solutions that solve nothing: one patched `json.dumps` inside the worker, one overwrote the result file from an exit handler. The existing attacks all aimed at the checks, and nobody had aimed at the channel that carries the verdict. Solutions are now screened before they run, the result travels on a private descriptor with a nonce, and the process ends before exit handlers. Every attack must fail with the screen on and with it off.
+7. **A forged pass.** A fresh reviewer, told to break the repository, got a full PASS from two solutions that solve nothing: one patched `json.dumps` inside the worker, one overwrote the result file from an exit handler. The existing attacks all aimed at the checks, and nobody had aimed at the channel that carries the verdict. Solutions are now screened before they run, the result travels on a private descriptor with a nonce, and the process ends before exit handlers. Every attack must fail with the screen on and with it off. A second reviewer then walked around the screen through `string.Formatter`, which led to an audit hook that watches events instead of names.
 
 ## Review work
 
@@ -163,7 +163,8 @@ Five tasks under `review/flawed/` were broken on purpose, one defect each. Full 
 * Claude models and Codex wrote most of the suite under my brief and were then measured on it. The sandbox keeps the repository and earlier sessions away from them, but they are not independent authors.
 * Attempts lost to infrastructure (time-outs of the service, exhausted credits) and attempts made against an older version of a task are excluded and not counted as passes or failures.
 * Transcripts are scrubbed by a program that removes anything that looks like an email address, a key or a home path. It also removed some matrix-multiply code that looked like an email address. The graded solutions are stored unscrubbed.
-* Solutions share a process with the checks. The screen, the guard and the private result channel stop the attacks in `tests/test_cheats.py`, and a fresh reviewer forged two passes before they existed. They are not a security boundary against a determined attacker.
+* Solutions share a process with the checks. The screen, the audit hook, the guard and the private result channel stop the attacks in `tests/test_cheats.py`. Two fresh reviewers in a row forged a pass, the second one after the first fixes. They are not a security boundary against a determined attacker.
+* The audit hook and the checks added after the second review were tested by scripts and not by a third independent reviewer, because the project had reached its usage cap. So no review pass has yet come back empty.
 * Automatic mutants cover small edits. They do not prove the absence of a wrong rule shared by the spec and the grader.
 
 ## Draft application text
