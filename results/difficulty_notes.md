@@ -15,6 +15,8 @@ With two or three attempts a task, a perfect score still leaves a wide interval,
 
 ## Failed checks
 
+One attempt was first recorded as a failure: `knl_ce_memory`, third attempt, `memory_budget`. The cause was a time limit in the grader that the specification never stated. The grader was corrected, every saved solution was graded again, and the attempt passes ([CASE_STUDIES.md](../CASE_STUDIES.md), story 6).
+
 The "checks failed" column is empty when no attempt failed. It is not hidden and it is not evidence that the checks are idle: each check fails at least one planted bug or the starter (`MUTATION_REPORT.md`).
 
 ## What would make a task hard for this agent

@@ -377,7 +377,6 @@ def memory_budget(sol):
 @check(
     req="R8",
     proves="at least 10 times faster than a Python loop of np.dot per pair, with the same answer",
-    timeout_s=60.0,
 )
 def speed_floor(sol):
     q, c = real(14, 32, 4000, 16, 10)

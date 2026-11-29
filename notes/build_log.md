@@ -36,3 +36,13 @@ changed. The audit of the real suite flagged three tasks, all false alarms (a lo
 `random`, a grader that seeds the global generators on purpose, exception names that are loop variables):
 `audit.py` now tells them apart. The README quick start told readers to run the review audit on a folder
 that holds no tasks, so it printed "0 of 0"; corrected.
+
+## 2026-11-29: the only failed agent attempt was our own bug
+
+Claude Opus 5.5, `knl_ce_memory`, attempt 3: `memory_budget` failed with "exceeded 10 s". The solution is
+correct and inside the memory budget. It carries every sum in double-double arithmetic and is slow under
+`tracemalloc`. The 10 s came from the default of the check decorator, and `TASK.md` states no time limit:
+a hidden requirement, the flaw `rev_hidden_requirement` shows. No mutant could reveal it, because mutants
+are fast and wrong. The default is now a 60 s hang guard, per-check limits are gone, a meta-test forbids
+them, and all saved solutions were graded again. The false failure would have been the one number that made
+the suite look hard.

@@ -21,6 +21,11 @@ import numpy as np
 CheckFn = Callable[[ModuleType], None]
 
 
+# A limit that TASK.md does not state may only stop a hang. It was 10 s once, and a correct but slow
+# solution failed knl_ce_memory on it (notes/build_log.md).
+HANG_GUARD_S = 60.0
+
+
 @dataclass(frozen=True)
 class Check:
     """One named property of a solution. `fn` raises AssertionError when it does not hold."""
@@ -30,7 +35,7 @@ class Check:
     req: str
     proves: str
     obvious: bool = False
-    timeout_s: float = 10.0
+    timeout_s: float = HANG_GUARD_S
 
 
 def checker(
@@ -39,7 +44,7 @@ def checker(
     """Return a decorator that appends checks to `registry`."""
 
     def decorate(
-        *, req: str, proves: str, obvious: bool = False, timeout_s: float = 10.0
+        *, req: str, proves: str, obvious: bool = False, timeout_s: float = HANG_GUARD_S
     ) -> Callable[[CheckFn], CheckFn]:
         def inner(fn: CheckFn) -> CheckFn:
             if any(c.name == fn.__name__ for c in registry):

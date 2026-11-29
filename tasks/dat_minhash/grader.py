@@ -595,7 +595,6 @@ def candidates_match_brute_force(sol):
 @check(
     req="R6",
     proves="candidate_pairs does not compare all pairs: 10000 signatures cost a few Python passes",
-    timeout_s=10.0,
 )
 def candidates_scale_past_all_pairs(sol):
     n, m, bands, rows = 10000, 128, 8, 16
@@ -722,7 +721,6 @@ def verification_and_call_discipline(sol):
 @check(
     req="R7",
     proves="clusters survive a chain and a star of 600 documents without deep recursion",
-    timeout_s=8.0,
 )
 def clusters_survive_long_chains(sol):
     n = 600

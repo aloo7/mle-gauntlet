@@ -33,6 +33,8 @@ Full text in [CASE_STUDIES.md](CASE_STUDIES.md). Reproduce with `python scripts/
 4. **A check on a knife edge.** A sampling check compared values whose order depended on the last bit of `exp`. It passed on every seed on this machine and might have failed on another CPU. The threshold moved off the edge, and a copy with a one-ulp different `exp` is now an alternate that must pass.
 5. **The seed sweep that swept nothing.** The runner overwrote the seed offset with its own default, so twenty seeds meant seed 0 twenty times. A builder agent found it by reading the harness. A meta-test now fails on the old code and a script runs the real sweep.
 
+6. **The only failed agent attempt was our bug.** One Opus attempt failed a memory check after a run of passes. The solution was correct but slow, and a default time limit in the grader, never stated in the task, had killed it. The limit is now a hang guard with a meta-test, every saved solution was graded again, and the false failure was removed even though it was the only number that made the suite look hard.
+
 ## Review work
 
 Five tasks under `review/flawed/` were broken on purpose, one defect each. Full reviews are in [review/REVIEWS.md](review/REVIEWS.md). Reproduce with `python -m gauntlet audit --root review/flawed --out review_audit`.

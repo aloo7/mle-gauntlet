@@ -367,7 +367,7 @@ def peak_saved_bytes(sol, k):
     return live[1]
 
 
-@check(req="R8", proves="only one micro-batch graph is alive at a time", timeout_s=20.0)
+@check(req="R8", proves="only one micro-batch graph is alive at a time")
 def one_graph_alive_at_a_time(sol):
     one, eight = peak_saved_bytes(sol, 1), peak_saved_bytes(sol, 8)
     expect(one > 0, "no tensors were saved for backward: did the step run a forward pass?")

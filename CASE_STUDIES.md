@@ -45,3 +45,13 @@ Reproduce: `python scripts/case_evidence.py`, key `knife_edge`.
 **What caught it.** A builder agent (Codex, batch F) that read the harness instead of trusting the PASS lines, and wrote it in its log. The audit command and the meta-tests passed the offset explicitly and were not affected.
 
 **Fix.** The worker inherits the variable, `test_seed_offset_reaches_the_worker` in `tests/test_meta.py` fails on the old code, and `python scripts/seed_sweep.py` now does the sweep for real over every reference and alternate (`results/seed_sweep.json`).
+
+## 6. The only failed agent attempt was our bug
+
+**What happened.** After a long run of passes, one attempt of Claude Opus 5.5 failed `knl_ce_memory` on the memory check. The easy reading was that the suite had finally found something hard. The message said "exceeded 10 s". The solution was correct and inside the memory budget, and slow, because it carried every sum in double-double arithmetic.
+
+**Why no gate saw it.** The limit was the default of the check decorator, and `TASK.md` states no time limit. References, alternates and mutants are all fast, so nothing in the repository came near it. This is the same defect that `review/flawed/rev_hidden_requirement` shows.
+
+**Fix.** The default became a 60 second hang guard, the per-check limits were removed, and `test_no_check_has_a_time_limit_below_the_hang_guard` in `tests/test_meta.py` keeps it that way. Every saved solution was graded again and the attempt passes. A failure of an agent is a claim about the task too, and it has to be checked before it is counted.
+
+Reproduce: `python scripts/case_evidence.py`, key `hidden_time_limit_seconds`.

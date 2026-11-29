@@ -7,6 +7,7 @@ import re
 
 import pytest
 
+from gauntlet.checks import HANG_GUARD_S
 from gauntlet.report import has_valid_header
 from gauntlet.runner import run_grader, validate_task
 from gauntlet.spec import CAMPS, Task, discover, repo_root
@@ -143,3 +144,10 @@ def test_seed_offset_reaches_the_worker(tmp_path, monkeypatch):
     paths = tmp_path / "grader.py", [tmp_path / "sol.py"]
     assert run_grader(*paths).graded[0].passed
     assert not run_grader(*paths, seed_offset=3).graded[0].passed
+
+
+def test_no_check_has_a_time_limit_below_the_hang_guard():
+    """Regression: an unstated 10 s limit failed a correct but slow agent solution."""
+    assert HANG_GUARD_S >= 60
+    for t in TASKS:
+        assert "timeout_s" not in t.grader.read_text(encoding="utf-8"), t.id

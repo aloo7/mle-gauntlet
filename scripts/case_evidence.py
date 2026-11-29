@@ -7,9 +7,12 @@ Writes results/case_evidence.json.
 from __future__ import annotations
 
 import importlib.util
+import json
 import math
 import subprocess
 import tempfile
+import time
+import tracemalloc
 from decimal import Decimal, localcontext
 from pathlib import Path
 from typing import Any
@@ -74,11 +77,33 @@ def knife_edge() -> dict[str, Any]:
     return out
 
 
+def hidden_time_limit() -> dict[str, float]:
+    """Seconds that the knl_ce_memory memory check costs the agent's attempt 3 and the reference."""
+    run = ROOT / "results/agent_runs/claude__claude-opus-5-5__high/knl_ce_memory/attempt_3.json"
+    g = np.random.default_rng(0)
+    h, w = (g.normal(size=(4096, 16)).astype(np.float32) * s for s in (0.5, 0.3))
+    t = g.integers(0, 4096, 4096)
+    out = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        agent = Path(tmp) / "solution.py"
+        agent.write_text(json.loads(run.read_text(encoding="utf-8"))["solution"], encoding="utf-8")
+        ref = discover(None, ["knl_ce_memory"])[0].reference
+        for name, path in (("agent_attempt_3", agent), ("reference", ref)):
+            mod = load(path)
+            tracemalloc.start()
+            t0 = time.perf_counter()
+            mod.chunked_cross_entropy(h, w, t, chunk=32)
+            out[name] = round(time.perf_counter() - t0, 2)
+            tracemalloc.stop()
+    return out
+
+
 def main() -> None:
     data = {
         "automatic_mutants": automatic_mutants(),
         "decimal_truth": decimal_truth(),
         "knife_edge": knife_edge(),
+        "hidden_time_limit_seconds": hidden_time_limit(),
     }
     write_json(ROOT / "results" / "case_evidence.json", data)
     for name, v in data.items():

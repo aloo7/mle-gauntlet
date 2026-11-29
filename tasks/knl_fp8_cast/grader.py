@@ -435,7 +435,6 @@ def layouts_and_types(sol):
 @check(
     req="R7",
     proves="three million elements go through each function in half a second",
-    timeout_s=40.0,
 )
 def speed_floor(sol):
     N = 3 * 10**6
