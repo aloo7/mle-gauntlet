@@ -117,8 +117,10 @@ def headline() -> str:
                 "`python scripts/difficulty.py`",
             )
         )
-    for p in load("performance")["measurements"]:
+    perf = load("performance")
+    for p in perf["measurements"]:
         rows.append((p["what"], p["result"], "`python scripts/performance.py`"))
+    rows.append(("Machine for the rows above", perf["machine"], "`python scripts/performance.py`"))
     return "| result | value | command |\n|---|---|---|\n" + "\n".join(
         f"| {a} | {b} | {c} |" for a, b, c in rows
     )
@@ -139,11 +141,49 @@ def hardest() -> str:
     return "\n".join(out)
 
 
+def application() -> str:
+    """Draft application text. The numbers come from results, the sentences do not change."""
+    tot, auto = load("validate")["totals"], load("automutate").values()
+    review = load("review_audit")["tasks"].values()
+    claude = next(d for cfg, d in load("difficulty").items() if cfg.startswith("claude"))
+    survivors = sum(x["graded"] - x["killed"] for x in auto)
+    text = f"""mle-gauntlet (https://github.com/aloo7/mle-gauntlet, MIT)
+
+An open source suite of {tot["tasks"]} ML engineering tasks in 7 camps: inference, \
+evaluation, data, retrieval, MLOps, compression and GPU/kernel work. I designed it \
+around one question: how do you know that a PASS means something?
+
+Each task has a spec, a broken starter, a reference, at least one correct solution \
+written another way, and planted bugs. The grader must accept every correct solution and \
+kill every bug, and a check that catches nothing fails the build. Current result: \
+{tot["killed"]} of {tot["mutants"]} planted bugs killed, {tot["alternates"]} of \
+{tot["alternates"]} alternates accepted. Truth comes from exact arithmetic, brute force \
+or closed forms, never from the reference. Automatic one-token edits of every reference \
+left {survivors} survivors, and each one has a written explanation.
+
+Review work: five deliberately broken tasks (loose grader, impossible tolerance, hidden \
+requirement, flaky check, wrong reference). The audit flags \
+{sum(r["errors"] > 0 for r in review)} of {len(review)} without being told where to \
+look, and REVIEWS.md has the fix for each.
+
+Measurement, reported as measured: Claude Opus 5.5 passed {claude["passes"]} of \
+{claude["attempts"]} attempts. So the tasks are labelled easy for that agent, and \
+DIFFICULTY.md explains why fully specified tasks no longer separate frontier agents and \
+what would.
+
+How I work: I write the brief, the gates and the failure criteria, coding agents write \
+most of the code, and scripts decide what is accepted. HOW_I_WORK.md says who did what, \
+including the mistakes."""
+    assert len(text) < 1800, len(text)
+    return f"```text\n{text}\n```"
+
+
 BLOCKS: dict[str, Callable[[], str]] = {
     "validate": validate_block,
     "tasks": task_table,
     "headline": headline,
     "hardest": hardest,
+    "application": application,
 }
 
 
