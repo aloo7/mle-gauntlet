@@ -1,0 +1,39 @@
+{
+ "task": "knl_ce_memory",
+ "agent": "claude",
+ "model": "claude-haiku-5-5",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 247.3,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "2351eb33e073a0c9",
+ "starter_sha": "ad8092ac9d1eb736",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.04088795,
+ "turns": 9,
+ "tokens": {
+  "input_tokens": 18,
+  "cache_creation_input_tokens": 59501,
+  "cache_read_input_tokens": 365745,
+  "output_tokens": 50657
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 12,
+  "grader_sha": "e182fd56a062b4e3"
+ },
+ "solution": "\"\"\"Chunked cross entropy with exact gradients, computed in float64 (NumPy only).\n\nNotation per token i with target t (counted tokens only):\n    d_j   = z_j - z_t                      (so d_t = 0)\n    T     = sum_{j != t} exp(d_j)          (\"tail\"; never formed as 1 + T)\n    L_T   = log T                          (computed as a + log(sum exp(d_j - a)))\n    L2    = log(1 + T) = logaddexp(0, L_T) == -log p_t\n    p_j   = exp(d_j - L2)                  (j != t)\n    p_t - 1 = -T / (1 + T) = -exp(L_T - L2)   (computed directly, never as p_t - 1)\n\nWith label smoothing e (torch convention):\n    loss_i = (1 - e) * L2 + e * (L2 - mean_j d_j) = L2 - e * mean_j d_j\n    dz_ij  = p_j - e / V                   (j != t)\n    dz_it  = -exp(L_T - L2) + e * (1 - 1/V)\nGradients are accumulated in float64 and rounded once to the input dtype at the end.\n\"\"\"\n\nimport numpy as np\n\n\ndef _is_int(x):\n    return isinstance(x, (int, np.integer)) and not isinstance(x, (bool, np.bool_))\n\n\ndef _is_real(x):\n    return isinstance(x, (int, float, np.integer, np.floating)) and not isinstance(\n        x, (bool, np.bool_)\n    )\n\n\ndef chunked_cross_entropy(\n    hidden, weight, targets, ignore_index=-100, chunk=256, reduction=\"mean\", label_smoothing=0.0\n):\n    # ------------------------------------------------------------------ validation (R10, R4)\n    if not isinstance(hidden, np.ndarray) or not isinstance(weight, np.ndarray):\n        raise TypeError(\"hidden and weight must be numpy.ndarray\")\n    if hidden.dtype.type not in (np.float32, np.float64) or weight.dtype.type not in (\n        np.float32,\n        np.float64,\n    ):\n        raise TypeError(\"hidden and weight must be float32 or float64 arrays\")\n    if hidden.dtype != weight.dtype:\n        raise TypeError(\"hidden and weight must have the same dtype\")\n    if not isinstance(targets, np.ndarray) or not np.issubdtype(targets.dtype, np.integer):\n        raise TypeError(\"targets must be an integer numpy.ndarray\")\n    if not _is_int(ignore_index):\n        raise TypeError(\"ignore_index must be an int\")\n    if not isinstance(reduction, str):\n        raise TypeError(\"reduction must be a str\")\n    if not _is_real(label_smoothing):\n        raise TypeError(\"label_smoothing must be a real number\")\n    if not _is_int(chunk):\n        raise TypeError(\"chunk must be an int\")\n\n    if reduction not in (\"mean\", \"sum\"):\n        raise ValueError(\"reduction must be 'mean' or 'sum'\")\n    e = float(label_smoothing)\n    if not (0.0 <= e <= 1.0):  # also rejects NaN\n        raise ValueError(\"label_smoothing must lie in [0, 1]\")\n    chunk = int(chunk)\n    if chunk < 1:\n        raise ValueError(\"chunk must be >= 1\")\n    ignore_index = int(ignore_index)\n\n    if hidden.ndim != 2:\n        raise ValueError(\"hidden must be 2-D\")\n    if weight.ndim != 2:\n        raise ValueError(\"weight must be 2-D\")\n    if targets.ndim != 1:\n        raise ValueError(\"targets must be 1-D\")\n    n_tok, d = hidden.shape\n    v, d_w = weight.shape\n    if d != d_w:\n        raise ValueError(\"hidden.shape[1] != weight.shape[1]\")\n    if targets.shape[0] != n_tok:\n        raise ValueError(\"targets.shape must be (N,)\")\n    if v == 0:\n        raise ValueError(\"weight must have at least one class\")\n\n    out_dtype = hidden.dtype\n\n    # ------------------------------------------------- ignored / counted tokens, by value (R3)\n    info = np.iinfo(targets.dtype)\n    if info.min <= ignore_index <= info.max:\n        ignored = targets == targets.dtype.type(ignore_index)\n    else:\n        ignored = np.zeros(n_tok, dtype=bool)\n    counted = ~ignored\n\n    if targets.dtype == np.uint64:\n        in_range = targets < np.uint64(v)  # unsigned: >= 0 always\n    else:\n        t64 = targets.astype(np.int64)\n        in_range = (t64 >= 0) & (t64 < v)\n    if np.any(counted & ~in_range):\n        raise ValueError(\"a counted target is outside [0, V)\")\n\n    idx = np.flatnonzero(counted)\n    n = int(idx.size)\n\n    if n == 0 or v == 1:\n        # no counted token, or one class: loss is exactly 0 and every gradient vanishes\n        return 0.0, np.zeros((n_tok, d), dtype=out_dtype), np.zeros((v, d), dtype=out_dtype)\n\n    tgt = targets[idx].astype(np.intp)\n\n    # ------------------------------------------------------ float64 working copies (R8, R9)\n    H = np.ascontiguousarray(hidden, dtype=np.float64)\n    W = np.ascontiguousarray(weight, dtype=np.float64)\n    gH = np.zeros((n_tok, d), dtype=np.float64)\n    gW = np.zeros((v, d), dtype=np.float64)\n\n    total = 0.0\n    ch = min(chunk, n)\n    for start in range(0, n, ch):\n        rows = idx[start:start + ch]\n        tc = tgt[start:start + ch]\n        m = rows.size\n        ar = np.arange(m)\n\n        Hc = H[rows]\n        Z = Hc @ W.T  # (m, V): the only logit buffer, at most `chunk` tokens\n\n        zt = Z[ar, tc]\n        Z -= zt[:, None]  # d_j = z_j - z_t, and d_t = 0\n        if e != 0.0:\n            sum_d = Z.sum(axis=1)\n        Z[ar, tc] = -np.inf  # drop the target from the tail\n        a = Z.max(axis=1)  # max over j != t (finite since V >= 2)\n        Z -= a[:, None]\n        np.exp(Z, out=Z)  # E_j = exp(d_j - a); exactly 0 at the target\n        S = Z.sum(axis=1)  # >= 1\n        LT = a + np.log(S)  # log of the tail\n        L2 = np.logaddexp(0.0, LT)  # log(1 + tail) == -log p_t, no cancellation\n        if e == 0.0:\n            loss_i = L2\n        else:\n            loss_i = L2 - e * (sum_d / v)\n        total += float(np.sum(loss_i))\n\n        # dz = p - (1 - e) onehot - e / V, with p_j = E_j * exp(a - L2)\n        Z *= np.exp(a - L2)[:, None]\n        if e != 0.0:\n            Z -= e / v\n        Z[ar, tc] = -np.exp(LT - L2) + e * (1.0 - 1.0 / v)  # = p_t - (1-e) - e/V without cancellation\n\n        gH[rows] = Z @ W\n        gW += Z.T @ Hc\n\n    if reduction == \"mean\":\n        loss = total / n\n        gH /= n\n        gW /= n\n    else:\n        loss = total\n\n    return float(loss), gH.astype(out_dtype), gW.astype(out_dtype)\n"
+}

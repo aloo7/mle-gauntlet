@@ -24,7 +24,7 @@ Reproduce: `python scripts/case_evidence.py`, key `decimal_truth`.
 
 **What happened.** `knl_logsumexp` killed every planted mutant, so by the usual standard its grader was done. `gauntlet automutate` then edited the reference one token at a time. On the first committed version 14 of 60 edits survived. Reading them one by one gave three real holes (a one-element input returned unchanged by a guard meant for empty input, a default axis that no check used on 3-D data, a lone infinite slice), one rule the spec never stated, and redundant code in the reference.
 
-**Fix.** A new check, two new assertions, one clarified requirement and a shorter reference. At HEAD 0 of 45 edits survive. The same sweep is run on every task, and each survivor that remains is explained in `results/automutate_triage.json`.
+**Fix.** A new check, two new assertions, one clarified requirement and a shorter reference, which left no survivor. The accuracy budget was tightened later and the reference rewritten for it. At HEAD 6 of 60 edits survive, and each was read and changes nothing a caller can see. The same sweep is run on every task, and every survivor is explained in `results/automutate_triage.json`.
 
 Reproduce: `python scripts/case_evidence.py`, key `automatic_mutants`. It checks the first version out of git history and sweeps both.
 
@@ -46,7 +46,7 @@ Reproduce: `python scripts/case_evidence.py`, key `knife_edge`.
 
 **Fix.** The worker inherits the variable, `test_seed_offset_reaches_the_worker` in `tests/test_meta.py` fails on the old code, and `python scripts/seed_sweep.py` now does the sweep for real over every reference and alternate (`results/seed_sweep.json`).
 
-## 6. The only failed agent attempt was our bug
+## 6. The only failed Opus attempt was our bug
 
 **What happened.** After a long run of passes, one attempt of Claude Opus 5.5 failed `knl_ce_memory` on the memory check. The easy reading was that the suite had finally found something hard. The message said "exceeded 10 s". The solution was correct and inside the memory budget, and slow, because it carried every sum in double-double arithmetic.
 

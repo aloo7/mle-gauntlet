@@ -1,0 +1,39 @@
+{
+ "task": "mlo_lr_schedule",
+ "agent": "claude",
+ "model": "claude-opus-5-5",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 91.3,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "641739256991fff5",
+ "starter_sha": "da87b9592abb546e",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.2659094000000001,
+ "turns": 3,
+ "tokens": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 11927,
+  "cache_read_input_tokens": 18947,
+  "output_tokens": 8334
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 14,
+  "grader_sha": "bdfb70d97a5de694"
+ },
+ "solution": "\"\"\"Linear warmup + cosine with restarts, as a pure function and a resumable scheduler.\"\"\"\nimport math\nfrom operator import index\n\n\ndef _check_schedule(total_steps, warmup_steps, cycles):\n    total, warmup, cycles = index(total_steps), index(warmup_steps), index(cycles)\n    if total < 1:\n        raise ValueError(f\"total_steps must be >= 1, got {total}\")\n    if warmup < 0 or warmup > total:\n        raise ValueError(f\"warmup_steps must be in [0, total_steps], got {warmup}\")\n    if cycles < 1:\n        raise ValueError(f\"cycles must be >= 1, got {cycles}\")\n    if 0 < total - warmup < cycles:\n        raise ValueError(f\"cycles must be <= total_steps - warmup_steps, got {cycles}\")\n    return total, warmup, cycles\n\n\ndef _check_base(base_lr):\n    try:\n        base = float(base_lr)\n    except OverflowError:\n        base = math.inf\n    if not (0.0 < base < math.inf):\n        raise ValueError(f\"base_lr must be finite and positive, got {base}\")\n    return base\n\n\ndef _check_ratio(ratio):\n    try:\n        ratio = float(ratio)\n    except OverflowError:\n        ratio = math.inf\n    if not (0.0 <= ratio <= 1.0):  # also rejects NaN\n        raise ValueError(f\"min_lr_ratio must be in [0, 1], got {ratio}\")\n    return ratio + 0.0  # -0.0 -> 0.0\n\n\ndef lr_at(step, base_lr, total_steps, warmup_steps=0, min_lr_ratio=0.0, cycles=1):\n    \"\"\"Learning rate of the update that follows `step` completed updates.\"\"\"\n    step = index(step)\n    if step < 0:\n        raise ValueError(f\"step must be >= 0, got {step}\")\n    total, warmup, cycles = _check_schedule(total_steps, warmup_steps, cycles)\n    base = _check_base(base_lr)\n    lo = base * _check_ratio(min_lr_ratio)\n\n    if step >= total:\n        return lo\n    if step < warmup:\n        # Dividing first is exact at the peak and cannot overflow.\n        return base * ((step + 1) / warmup)\n\n    d = total - warmup\n    offset = step - warmup\n    # Largest k with (k * d) // cycles <= offset.\n    k = ((offset + 1) * cycles - 1) // d\n    start = k * d // cycles\n    length = (k + 1) * d // cycles - start\n    j = offset - start\n    if j == 0:\n        return base\n    # (1 + cos(pi j/L)) / 2 == sin(pi (L-j) / (2L))**2, which is well conditioned\n    # for every j because L - j is an exact integer.\n    s = math.sin(math.pi * ((length - j) / (2 * length)))\n    return min(base, lo + (base - lo) * s * s)\n\n\nclass WarmupCosine:\n    def __init__(self, optimizer, total_steps, warmup_steps=0, min_lr_ratio=0.0, cycles=1):\n        n = len(optimizer.param_groups)\n        try:\n            ratios = list(min_lr_ratio)\n        except TypeError:  # a scalar\n            ratios = [min_lr_ratio] * n\n            _check_ratio(min_lr_ratio)\n        bases = [g[\"lr\"] for g in optimizer.param_groups]\n        self.optimizer = optimizer\n        self._restore(0, bases, ratios, total_steps, warmup_steps, cycles)\n\n    def _restore(self, last_step, bases, ratios, total_steps, warmup_steps, cycles):\n        \"\"\"Validate everything, and only then change the scheduler and the optimizer.\"\"\"\n        n = len(self.optimizer.param_groups)\n        if len(bases) != n or len(ratios) != n:\n            raise ValueError(\n                f\"expected {n} param groups, got {len(bases)} base rates and {len(ratios)} ratios\"\n            )\n        last_step = index(last_step)\n        if last_step < 0:\n            raise ValueError(f\"last_step must be >= 0, got {last_step}\")\n        total, warmup, cycles = _check_schedule(total_steps, warmup_steps, cycles)\n        bases = [_check_base(b) for b in bases]\n        ratios = [_check_ratio(r) for r in ratios]\n\n        self.total_steps, self.warmup_steps, self.cycles = total, warmup, cycles\n        self.base_lrs, self.min_lr_ratios = bases, ratios\n        self._apply(last_step)\n\n    def _apply(self, last_step):\n        groups = self.optimizer.param_groups\n        if len(groups) != len(self.base_lrs):\n            raise ValueError(\"the optimizer's number of param groups has changed\")\n        rates = [\n            lr_at(last_step, b, self.total_steps, self.warmup_steps, r, self.cycles)\n            for b, r in zip(self.base_lrs, self.min_lr_ratios)\n        ]\n        self.last_step = last_step\n        for group, rate in zip(groups, rates):\n            group[\"lr\"] = rate\n\n    def step(self):\n        self._apply(self.last_step + 1)\n\n    def get_last_lr(self):\n        return [float(g[\"lr\"]) for g in self.optimizer.param_groups]\n\n    def state_dict(self):\n        return {\n            \"last_step\": self.last_step,\n            \"base_lrs\": list(self.base_lrs),\n            \"min_lr_ratios\": list(self.min_lr_ratios),\n            \"total_steps\": self.total_steps,\n            \"warmup_steps\": self.warmup_steps,\n            \"cycles\": self.cycles,\n        }\n\n    def load_state_dict(self, state):\n        self._restore(\n            state[\"last_step\"],\n            list(state[\"base_lrs\"]),\n            list(state[\"min_lr_ratios\"]),\n            state[\"total_steps\"],\n            state[\"warmup_steps\"],\n            state[\"cycles\"],\n        )\n"
+}

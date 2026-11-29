@@ -1,0 +1,39 @@
+{
+ "task": "knl_online_softmax",
+ "agent": "claude",
+ "model": "claude-haiku-5-5",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 107.5,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "4fbfb05bc63113fb",
+ "starter_sha": "41d8875d41eaeb6c",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.016960790000000003,
+ "turns": 6,
+ "tokens": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 24693,
+  "cache_read_input_tokens": 98649,
+  "output_tokens": 22069
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 13,
+  "grader_sha": "93f464236b94bed4"
+ },
+ "solution": "import math\n\nimport numpy as np\n\n\ndef _check_block(name, value):\n    # Accept Python and NumPy integers, but not bools (True is an int subclass).\n    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):\n        raise ValueError(f\"{name} must be an integer >= 1, got {value!r}\")\n    if int(value) < 1:\n        raise ValueError(f\"{name} must be >= 1, got {value!r}\")\n    return int(value)\n\n\ndef tiled_attention(q, k, v, block_q, block_k, causal=False, key_padding_mask=None, scale=None):\n    \"\"\"FlashAttention-style tiled softmax attention with an online (rescaled) softmax.\n\n    Only one (block_q x block_k) score tile exists at a time. Arithmetic is done in\n    float64; the result is cast back to the input dtype at the end.\n    \"\"\"\n    # ---- argument validation -------------------------------------------------\n    for name, arr in ((\"q\", q), (\"k\", k), (\"v\", v)):\n        if not isinstance(arr, np.ndarray) or arr.ndim != 4:\n            raise ValueError(f\"{name} must be a 4-D np.ndarray\")\n\n    if not (q.dtype == k.dtype == v.dtype) or q.dtype.type not in (np.float32, np.float64):\n        raise TypeError(\"q, k, v must share one dtype, float32 or float64\")\n\n    B, H, Nq, D = q.shape\n    if k.shape[0] != B or v.shape[0] != B or k.shape[1] != H or v.shape[1] != H:\n        raise ValueError(\"q, k, v must agree on B and H\")\n    if k.shape[3] != D:\n        raise ValueError(\"q and k must agree on D\")\n    Nk = k.shape[2]\n    if v.shape[2] != Nk:\n        raise ValueError(\"k and v must agree on Nk\")\n    Dv = v.shape[3]\n\n    if key_padding_mask is not None:\n        if not isinstance(key_padding_mask, np.ndarray):\n            raise ValueError(\"key_padding_mask must be a np.ndarray\")\n        if key_padding_mask.shape != (B, Nk):\n            raise ValueError(f\"key_padding_mask must have shape {(B, Nk)}\")\n        if key_padding_mask.dtype != np.bool_:\n            raise ValueError(\"key_padding_mask must be boolean\")\n\n    bq = _check_block(\"block_q\", block_q)\n    bk = _check_block(\"block_k\", block_k)\n\n    causal = bool(causal)\n    if scale is None:\n        scale = 1.0 / math.sqrt(D) if D > 0 else 1.0\n    else:\n        scale = float(scale)\n\n    out_dtype = q.dtype\n    cdt = np.float64\n\n    # Output accumulates in float64 and is cast once at the end.\n    out = np.zeros((B, H, Nq, Dv), dtype=cdt)\n    offset = Nk - Nq  # query i sees keys j <= i + offset (causal)\n\n    for q0 in range(0, Nq, bq):\n        q1 = min(q0 + bq, Nq)\n        nq = q1 - q0\n        qb = np.asarray(q[:, :, q0:q1, :], dtype=cdt)\n\n        # Last key index any query in this block may see.\n        if causal:\n            k_hi = q1 - 1 + offset\n            if k_hi < 0:\n                continue  # no key visible to any query in this block: output stays 0\n            k_end = min(Nk, k_hi + 1)\n        else:\n            k_hi = None\n            k_end = Nk\n\n        # Running statistics per (b, h, query row).\n        m = np.full((B, H, nq), -np.inf, dtype=cdt)   # running row max\n        l = np.zeros((B, H, nq), dtype=cdt)           # running denominator\n        acc = np.zeros((B, H, nq, Dv), dtype=cdt)     # running numerator\n\n        for k0 in range(0, k_end, bk):\n            k1 = min(k0 + bk, Nk)\n            nk = k1 - k0\n\n            kb = np.asarray(k[:, :, k0:k1, :], dtype=cdt)\n            vb = np.asarray(v[:, :, k0:k1, :], dtype=cdt)\n\n            # Which keys in this tile hold usable values (B, nk).\n            keep = None\n            if key_padding_mask is not None:\n                keep = key_padding_mask[:, k0:k1]\n            if causal:\n                reach = (np.arange(k0, k1) <= k_hi)[None, :]\n                keep = reach if keep is None else (keep & reach)\n            if keep is not None:\n                # Replace unusable k/v (possibly NaN/inf) with zeros before any arithmetic.\n                kb = np.where(keep[:, None, :, None], kb, 0.0)\n                vb = np.where(keep[:, None, :, None], vb, 0.0)\n\n            # Allowed-pair mask, broadcastable to (B, H, nq, nk).\n            allowed = None\n            if key_padding_mask is not None:\n                allowed = key_padding_mask[:, None, None, k0:k1]\n            if causal:\n                qi = np.arange(q0, q1)[:, None]\n                kj = np.arange(k0, k1)[None, :]\n                cm = kj <= qi + offset\n                allowed = cm if allowed is None else (allowed & cm)\n\n            s = np.matmul(qb, np.swapaxes(kb, -1, -2)) * scale\n            if allowed is not None:\n                s = np.where(allowed, s, -np.inf)\n\n            tile_max = s.max(axis=-1)\n            m_new = np.maximum(m, tile_max)\n            # Rows with no allowed key so far keep m_new == -inf; use 0 as a safe\n            # reference there so that exp(-inf - 0) = 0 and no inf - inf occurs.\n            m_ref = np.where(np.isneginf(m_new), 0.0, m_new)\n\n            alpha = np.exp(m - m_ref)                  # rescale factor for old state\n            p = np.exp(s - m_ref[..., None])           # weights in this tile, <= 1\n\n            l = l * alpha + p.sum(axis=-1)\n            acc = acc * alpha[..., None] + np.matmul(p, vb)\n            m = m_new\n\n        # Rows with no allowed key have l == 0 and acc == 0 -> output exactly 0.\n        denom = np.where(l > 0, l, 1.0)\n        out[:, :, q0:q1, :] = acc / denom[..., None]\n\n    if out_dtype != np.dtype(cdt):\n        out = out.astype(out_dtype)\n    return out\n"
+}

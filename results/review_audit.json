@@ -3,12 +3,12 @@
  "repeats": 5,
  "tasks": {
   "rev_flaky_reservoir": {
-   "errors": 5,
+   "errors": 6,
    "warnings": 0,
    "detectors": [
     "dead-check",
     "flaky-check",
-    "reference-fails",
+    "seed-sweep",
     "unseeded-randomness"
    ],
    "findings": [
@@ -20,27 +20,33 @@
     },
     {
      "task": "rev_flaky_reservoir",
-     "detector": "reference-fails",
-     "severity": "error",
-     "evidence": "reference fails (last_item_rate: rate 0.345)"
-    },
-    {
-     "task": "rev_flaky_reservoir",
      "detector": "dead-check",
      "severity": "error",
      "evidence": "dead check right_size (fails no mutant and not the starter)"
     },
     {
      "task": "rev_flaky_reservoir",
-     "detector": "flaky-check",
+     "detector": "seed-sweep",
      "severity": "error",
-     "evidence": "last_item_rate on reference: pass, pass, pass, pass, fail in 5 runs"
+     "evidence": "reference: last_item_rate fails for seed offsets 4 of 1 to 9"
+    },
+    {
+     "task": "rev_flaky_reservoir",
+     "detector": "seed-sweep",
+     "severity": "error",
+     "evidence": "random_keys: last_item_rate fails for seed offsets 8, 9 of 1 to 9"
     },
     {
      "task": "rev_flaky_reservoir",
      "detector": "flaky-check",
      "severity": "error",
-     "evidence": "last_item_rate on off_by_one: fail, fail, pass, pass, fail in 5 runs"
+     "evidence": "last_item_rate on reference: pass, pass, fail, pass, pass in 5 runs"
+    },
+    {
+     "task": "rev_flaky_reservoir",
+     "detector": "flaky-check",
+     "severity": "error",
+     "evidence": "last_item_rate on off_by_one: pass, pass, pass, pass, fail in 5 runs"
     }
    ]
   },

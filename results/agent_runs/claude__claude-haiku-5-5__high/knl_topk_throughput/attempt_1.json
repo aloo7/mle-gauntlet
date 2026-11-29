@@ -1,0 +1,39 @@
+{
+ "task": "knl_topk_throughput",
+ "agent": "claude",
+ "model": "claude-haiku-5-5",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 511.2,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "35605be707b3dd02",
+ "starter_sha": "6bd285a86c03fbc6",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.08386700000000002,
+ "turns": 48,
+ "tokens": {
+  "input_tokens": 90,
+  "cache_creation_input_tokens": 95485,
+  "cache_read_input_tokens": 2550000,
+  "output_tokens": 78522
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 12,
+  "grader_sha": "f4abd9694a6190dd"
+ },
+ "solution": "\"\"\"Exact top-k inner product search, scored block by block.\n\nRanking per query: score (float64, largest first), then corpus index (lowest\nfirst). A pair whose score is NaN, or which is excluded, is not a candidate;\nit is represented by a NaN sort key so that it sorts after every candidate.\nA row with fewer than kk candidates is padded with index -1 and score -inf.\n\"\"\"\n\nimport numbers\n\nimport numpy as np\n\n_FLOAT_DTYPES = (np.dtype(np.float32), np.dtype(np.float64))\n\n\ndef _is_int(x):\n    return isinstance(x, (int, np.integer)) and not isinstance(x, (bool, np.bool_))\n\n\ndef _entry_to_index_array(entry, n):\n    \"\"\"Validate one exclusion entry and return its sorted unique indices (int64).\"\"\"\n    if isinstance(entry, np.ndarray) and entry.dtype.kind in \"iu\":\n        if entry.ndim != 1:\n            raise TypeError(\"exclusion arrays must be 1-D integer arrays\")\n        if entry.size:\n            if int(entry.min()) < 0 or int(entry.max()) >= n:\n                raise ValueError(\"excluded index outside [0, n)\")\n        return np.unique(entry.astype(np.int64))\n\n    if isinstance(entry, (str, bytes, bytearray, numbers.Number)):\n        raise TypeError(\"exclusion entry must be an iterable of integers\")\n    try:\n        items = list(entry)\n    except TypeError:\n        raise TypeError(\"exclusion entry must be an iterable of integers\") from None\n    for v in items:\n        if not _is_int(v):\n            raise TypeError(\"exclusion indices must be integers\")\n    ints = [int(v) for v in items]\n    for v in ints:\n        if v < 0 or v >= n:\n            raise ValueError(\"excluded index outside [0, n)\")\n    return np.unique(np.array(ints, dtype=np.int64))\n\n\ndef _check_exclude(exclude, Q, n):\n    \"\"\"Return a list of (query_row, sorted_unique_indices) for non-empty entries.\"\"\"\n    if exclude is None:\n        return None\n    if not isinstance(exclude, (list, tuple, np.ndarray)):\n        raise TypeError(\"exclude must be None, a list, a tuple or an array\")\n    if isinstance(exclude, np.ndarray) and exclude.ndim == 0:\n        raise TypeError(\"exclude must be a sequence of length Q\")\n    if len(exclude) != Q:\n        raise ValueError(\"exclude must have one entry per query\")\n    out = []\n    for i in range(Q):\n        arr = _entry_to_index_array(exclude[i], n)\n        if arr.size:\n            out.append((i, arr))\n    return out\n\n\ndef topk_inner_product(queries, corpus, k, block, exclude=None):\n    # ---- type checks -------------------------------------------------------\n    if not isinstance(queries, np.ndarray) or queries.dtype not in _FLOAT_DTYPES:\n        raise TypeError(\"queries must be a float32 or float64 numpy array\")\n    if not isinstance(corpus, np.ndarray) or corpus.dtype not in _FLOAT_DTYPES:\n        raise TypeError(\"corpus must be a float32 or float64 numpy array\")\n    if queries.dtype != corpus.dtype:\n        raise TypeError(\"queries and corpus must have the same dtype\")\n    if not _is_int(k):\n        raise TypeError(\"k must be an int\")\n    if not _is_int(block):\n        raise TypeError(\"block must be an int\")\n\n    # ---- value checks ------------------------------------------------------\n    if queries.ndim != 2 or corpus.ndim != 2:\n        raise ValueError(\"queries and corpus must be 2-D\")\n    if queries.shape[1] != corpus.shape[1]:\n        raise ValueError(\"queries and corpus must have the same D\")\n    k = int(k)\n    block = int(block)\n    if k < 0:\n        raise ValueError(\"k must be >= 0\")\n    if block < 1:\n        raise ValueError(\"block must be >= 1\")\n\n    Q, D = queries.shape\n    n = corpus.shape[0]\n    out_dtype = queries.dtype\n    kk = min(k, n)\n\n    ex = _check_exclude(exclude, Q, n)\n\n    if Q == 0 or kk == 0:\n        return np.empty((Q, kk), dtype=np.int64), np.empty((Q, kk), dtype=out_dtype)\n\n    # Running top-kk per query. run_key = -score; NaN marks padding.\n    run_key = np.full((Q, kk), np.nan)\n    run_i = np.full((Q, kk), -1, dtype=np.int64)\n\n    with np.errstate(all=\"ignore\"):\n        Qf = np.asarray(queries, dtype=np.float64)\n        for lo in range(0, n, block):\n            hi = min(lo + block, n)\n            b = hi - lo\n\n            # Scores of this block: (Q, b). Excluded pairs become NaN.\n            Cb = np.asarray(corpus[lo:hi], dtype=np.float64)\n            S = Qf @ Cb.T\n            if ex is not None:\n                for i, arr in ex:\n                    a = np.searchsorted(arr, lo, side=\"left\")\n                    z = np.searchsorted(arr, hi, side=\"left\")\n                    if a < z:\n                        S[i, arr[a:z] - lo] = np.nan\n\n            K = -S\n            valid = ~np.isnan(K)\n            m = min(kk, b)\n\n            # Keep only this block's best m candidates per row, using the\n            # exact order (key, then column). Columns are in ascending corpus\n            # index, so among equal keys the first columns have lowest index.\n            if kk < b:\n                v = np.partition(K, kk - 1, axis=1)[:, kk - 1]\n                vn = np.isnan(v)  # fewer than kk valid candidates in block\n                less = K < v[:, None]\n                eq = K == v[:, None]\n                need = kk - less.sum(axis=1)\n                cum = np.cumsum(eq, axis=1, dtype=np.int32)\n                cand = less | (eq & (cum <= need[:, None]))\n                cand = np.where(vn[:, None], valid, cand)\n                del less, eq, cum\n            else:\n                cand = valid\n\n            order = np.argsort(~cand, axis=1, kind=\"stable\")[:, :m]\n            bkey = np.take_along_axis(K, order, axis=1)\n            bidx = order.astype(np.int64) + lo\n            del S, K, valid, cand, order\n\n            # Merge running top-kk with this block's candidates.\n            cat_key = np.concatenate((run_key, bkey), axis=1)\n            cat_i = np.concatenate((run_i, bidx), axis=1)\n            cat_inv = np.isnan(cat_key)\n            ordm = np.lexsort((cat_i, cat_key, cat_inv), axis=1)[:, :kk]\n            run_key = np.take_along_axis(cat_key, ordm, axis=1)\n            run_i = np.take_along_axis(cat_i, ordm, axis=1)\n            dead = np.isnan(run_key)\n            run_i[dead] = -1\n\n        # Final scores: recompute the selected pairs with a fixed summation\n        # order (sequential over d), so returned values do not depend on the\n        # block size or on how BLAS split a product. Only Q x kk pairs.\n        dead = np.isnan(run_key)\n        safe = np.where(dead, 0, run_i)\n        acc = np.zeros((Q, kk))\n        for d in range(D):\n            acc += Qf[:, d:d + 1] * np.asarray(corpus[safe, d], dtype=np.float64)\n        scores = np.where(dead, -np.inf, acc)\n\n    return run_i, scores.astype(out_dtype)\n"
+}

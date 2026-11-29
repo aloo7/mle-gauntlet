@@ -1,0 +1,39 @@
+{
+ "task": "mlo_lr_schedule",
+ "agent": "claude",
+ "model": "claude-opus-5-5",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 76.2,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "0d3aaaac142e1073",
+ "starter_sha": "da87b9592abb546e",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.24879679999999998,
+ "turns": 3,
+ "tokens": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 11250,
+  "cache_read_input_tokens": 18964,
+  "output_tokens": 7749
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 14,
+  "grader_sha": "9f0e1ace87cef9f8"
+ },
+ "solution": "import math\nimport numbers\nimport operator\n\n\ndef _as_int(name, value):\n    try:\n        return operator.index(value)\n    except TypeError:\n        pass\n    if isinstance(value, float) and value.is_integer():\n        return int(value)\n    raise ValueError(f\"{name} must be an integer, got {value!r}\")\n\n\ndef _as_float(name, value):\n    try:\n        return float(value)\n    except OverflowError:\n        raise ValueError(f\"{name} is too large for a float\") from None\n\n\ndef _check_shape(total_steps, warmup_steps, cycles):\n    total_steps = _as_int(\"total_steps\", total_steps)\n    warmup_steps = _as_int(\"warmup_steps\", warmup_steps)\n    cycles = _as_int(\"cycles\", cycles)\n    if total_steps < 1:\n        raise ValueError(\"total_steps must be >= 1\")\n    if warmup_steps < 0:\n        raise ValueError(\"warmup_steps must be >= 0\")\n    if warmup_steps > total_steps:\n        raise ValueError(\"warmup_steps must be <= total_steps\")\n    if cycles < 1:\n        raise ValueError(\"cycles must be >= 1\")\n    d = total_steps - warmup_steps\n    if 0 < d < cycles:\n        raise ValueError(\"cycles must be <= total_steps - warmup_steps\")\n    return total_steps, warmup_steps, cycles\n\n\ndef _check_base(base_lr):\n    base_lr = _as_float(\"base_lr\", base_lr)\n    if not (math.isfinite(base_lr) and base_lr > 0.0):\n        raise ValueError(\"base_lr must be finite and positive\")\n    return base_lr\n\n\ndef _check_ratio(ratio):\n    ratio = _as_float(\"min_lr_ratio\", ratio)\n    if not 0.0 <= ratio <= 1.0:  # also rejects NaN\n        raise ValueError(\"min_lr_ratio must be in [0, 1]\")\n    return ratio\n\n\ndef _check_step(name, step):\n    step = _as_int(name, step)\n    if step < 0:\n        raise ValueError(f\"{name} must be >= 0\")\n    return step\n\n\ndef lr_at(step, base_lr, total_steps, warmup_steps=0, min_lr_ratio=0.0, cycles=1):\n    \"\"\"Learning rate of the update taken after `step` earlier updates.\"\"\"\n    step = _check_step(\"step\", step)\n    total_steps, warmup_steps, cycles = _check_shape(total_steps, warmup_steps, cycles)\n    base_lr = _check_base(base_lr)\n    ratio = _check_ratio(min_lr_ratio)\n\n    if step < warmup_steps:\n        if step == warmup_steps - 1:\n            return base_lr\n        # int / int is correctly rounded; dividing first cannot overflow\n        return base_lr * ((step + 1) / warmup_steps)\n\n    lo = base_lr * ratio + 0.0  # + 0.0 only turns -0.0 into 0.0\n    if step >= total_steps:\n        return lo\n\n    d = total_steps - warmup_steps\n    t = step - warmup_steps\n    # largest k with (k * d) // cycles <= t\n    k = ((t + 1) * cycles - 1) // d\n    start = (k * d) // cycles\n    length = ((k + 1) * d) // cycles - start\n    j = t - start\n    if j == 0 or ratio == 1.0:\n        return base_lr\n    # (1 + cos(pi*j/L)) / 2 == sin(pi*(L-j)/(2L))**2, with no cancellation\n    s = math.sin(math.pi * ((length - j) / (2 * length)))\n    # min() guards the last-ulp rounding (and overflow for a huge base_lr)\n    return min(base_lr, lo + (base_lr - lo) * s * s)\n\n\nclass WarmupCosine:\n    \"\"\"Sets every param group's \"lr\" to lr_at(last_step, ...).\"\"\"\n\n    def __init__(self, optimizer, total_steps, warmup_steps=0, min_lr_ratio=0.0, cycles=1):\n        groups = optimizer.param_groups\n        shape = _check_shape(total_steps, warmup_steps, cycles)\n        if isinstance(min_lr_ratio, numbers.Real) or getattr(min_lr_ratio, \"ndim\", None) == 0:\n            ratios = [_check_ratio(min_lr_ratio)] * len(groups)\n        else:\n            ratios = [_check_ratio(r) for r in min_lr_ratio]\n        bases = [_check_base(g[\"lr\"]) for g in groups]\n        self.optimizer = optimizer\n        self._commit(shape, bases, ratios, 0)\n\n    def _commit(self, shape, bases, ratios, last_step):\n        # Every check and computation comes before the first mutation.\n        groups = self.optimizer.param_groups\n        if len(bases) != len(groups) or len(ratios) != len(groups):\n            raise ValueError(\"number of rates/ratios does not match the number of param groups\")\n        lrs = self._rates(shape, bases, ratios, last_step)\n        self.total_steps, self.warmup_steps, self.cycles = shape\n        self.base_lrs = bases\n        self.min_lr_ratios = ratios\n        self.last_step = last_step\n        for g, lr in zip(groups, lrs):\n            g[\"lr\"] = lr\n\n    @staticmethod\n    def _rates(shape, bases, ratios, step):\n        total_steps, warmup_steps, cycles = shape\n        return [lr_at(step, b, total_steps, warmup_steps, r, cycles)\n                for b, r in zip(bases, ratios)]\n\n    def step(self):\n        shape = (self.total_steps, self.warmup_steps, self.cycles)\n        self._commit(shape, self.base_lrs, self.min_lr_ratios, self.last_step + 1)\n\n    def get_last_lr(self):\n        return [float(g[\"lr\"]) for g in self.optimizer.param_groups]\n\n    def state_dict(self):\n        return {\n            \"last_step\": self.last_step,\n            \"total_steps\": self.total_steps,\n            \"warmup_steps\": self.warmup_steps,\n            \"cycles\": self.cycles,\n            \"base_lrs\": list(self.base_lrs),\n            \"min_lr_ratios\": list(self.min_lr_ratios),\n        }\n\n    def load_state_dict(self, state):\n        shape = _check_shape(state[\"total_steps\"], state[\"warmup_steps\"], state[\"cycles\"])\n        bases = [_check_base(b) for b in state[\"base_lrs\"]]\n        ratios = [_check_ratio(r) for r in state[\"min_lr_ratios\"]]\n        self._commit(shape, bases, ratios, _check_step(\"last_step\", state[\"last_step\"]))\n"
+}

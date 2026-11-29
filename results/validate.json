@@ -1,0 +1,2097 @@
+{
+ "machine": {
+  "platform": "macOS-26.4.1-arm64-arm-64bit",
+  "processor": "arm",
+  "python": "3.11.15",
+  "numpy": "2.4.6",
+  "torch": "2.15.0"
+ },
+ "wall_seconds": 52.7,
+ "totals": {
+  "tasks": 26,
+  "validated": 25,
+  "skipped": 1,
+  "checks": 317,
+  "mutants": 284,
+  "killed": 284,
+  "alternates": 29,
+  "mutants_passing_obvious_check": 272
+ },
+ "tasks": [
+  {
+   "id": "cmp_gptq",
+   "camp": "compression",
+   "topic": "Quantisation",
+   "skipped": "",
+   "checks": 14,
+   "ok": true,
+   "problems": [],
+   "mutants": 13,
+   "killed": 13,
+   "alternates": 2,
+   "mutants_passing_obvious_check": 11,
+   "matrix": {
+    "actorder_key_after_dead_fix": [
+     "actorder_with_dead_columns"
+    ],
+    "actorder_no_inverse_perm": [
+     "beats_round_to_nearest",
+     "actorder_matches_exact_run",
+     "actorder_with_dead_columns",
+     "actorder_ties_keep_index_order",
+     "grid_and_clipping"
+    ],
+    "actorder_unstable_sort": [
+     "actorder_ties_keep_index_order"
+    ],
+    "bool_group_size_and_percdamp": [
+     "validation_and_purity"
+    ],
+    "damp_before_dead_fix": [
+     "dead_columns_and_damping_mean",
+     "actorder_with_dead_columns"
+    ],
+    "dead_not_zeroed": [
+     "dead_columns_and_damping_mean",
+     "rank_deficient_and_all_dead",
+     "actorder_with_dead_columns"
+    ],
+    "no_clip": [
+     "grid_and_clipping"
+    ],
+    "no_error_feedback": [
+     "basic_matches_exact_run",
+     "inverse_is_updated_at_every_step",
+     "hand_checkable_three_columns",
+     "reaches_the_grid_optimum",
+     "beats_round_to_nearest",
+     "dead_columns_and_damping_mean",
+     "group_scales_use_updated_weights",
+     "group_sizes",
+     "actorder_matches_exact_run",
+     "actorder_with_dead_columns",
+     "actorder_ties_keep_index_order",
+     "grid_and_clipping"
+    ],
+    "permuted_groups": [
+     "actorder_matches_exact_run",
+     "actorder_with_dead_columns",
+     "grid_and_clipping"
+    ],
+    "propagate_with_h": [
+     "basic_matches_exact_run",
+     "inverse_is_updated_at_every_step",
+     "hand_checkable_three_columns",
+     "reaches_the_grid_optimum",
+     "beats_round_to_nearest",
+     "dead_columns_and_damping_mean",
+     "rank_deficient_and_all_dead",
+     "group_scales_use_updated_weights",
+     "group_sizes",
+     "actorder_matches_exact_run",
+     "actorder_with_dead_columns",
+     "actorder_ties_keep_index_order",
+     "grid_and_clipping"
+    ],
+    "rejects_single_column": [
+     "group_sizes"
+    ],
+    "static_group_scales": [
+     "inverse_is_updated_at_every_step",
+     "dead_columns_and_damping_mean",
+     "group_scales_use_updated_weights",
+     "group_sizes",
+     "actorder_matches_exact_run",
+     "actorder_with_dead_columns"
+    ],
+    "wrong_diag_term": [
+     "inverse_is_updated_at_every_step",
+     "beats_round_to_nearest",
+     "dead_columns_and_damping_mean",
+     "group_scales_use_updated_weights",
+     "group_sizes",
+     "actorder_matches_exact_run",
+     "actorder_with_dead_columns",
+     "actorder_ties_keep_index_order",
+     "grid_and_clipping"
+    ]
+   },
+   "starter_failed": [
+    "basic_matches_exact_run",
+    "inverse_is_updated_at_every_step",
+    "hand_checkable_three_columns",
+    "reaches_the_grid_optimum",
+    "beats_round_to_nearest",
+    "dead_columns_and_damping_mean",
+    "rank_deficient_and_all_dead",
+    "group_scales_use_updated_weights",
+    "group_sizes",
+    "actorder_matches_exact_run",
+    "actorder_with_dead_columns",
+    "actorder_ties_keep_index_order",
+    "grid_and_clipping",
+    "validation_and_purity"
+   ]
+  },
+  {
+   "id": "cmp_int8",
+   "camp": "compression",
+   "topic": "Quantisation",
+   "skipped": "",
+   "checks": 15,
+   "ok": true,
+   "problems": [],
+   "mutants": 10,
+   "killed": 10,
+   "alternates": 1,
+   "mutants_passing_obvious_check": 10,
+   "matrix": {
+    "activation_clip_minus_128": [
+     "activation_codes_and_saturation"
+    ],
+    "bias_not_saturated_alone": [
+     "output_saturates_symmetrically"
+    ],
+    "epsilon_clamped_scale": [
+     "zero_and_tiny_channels"
+    ],
+    "float32_accumulator": [
+     "accumulator_is_exact"
+    ],
+    "multiplier_without_renormalise": [
+     "multiplier_decomposition"
+    ],
+    "requant_float_quantised_multiplier": [
+     "requant_float64_with_quantised_multiplier"
+    ],
+    "requant_half_up": [
+     "bias_is_quantised_to_int32",
+     "requant_ties_round_away"
+    ],
+    "requant_in_float": [
+     "requant_is_fixed_point_not_float",
+     "requant_float64_with_quantised_multiplier",
+     "output_saturates_symmetrically"
+    ],
+    "reshape_instead_of_moveaxis": [
+     "weight_ties_round_half_even",
+     "weight_axes_and_dtypes",
+     "zero_and_tiny_channels"
+    ],
+    "weight_round_half_away": [
+     "weight_ties_round_half_even"
+    ]
+   },
+   "starter_failed": [
+    "weights_match_exact_rationals",
+    "weight_ties_round_half_even",
+    "weight_axes_and_dtypes",
+    "zero_and_tiny_channels",
+    "activation_codes_and_saturation",
+    "activation_dynamic_scale",
+    "multiplier_decomposition",
+    "accumulator_is_exact",
+    "bias_is_quantised_to_int32",
+    "requant_ties_round_away",
+    "requant_is_fixed_point_not_float",
+    "requant_float64_with_quantised_multiplier",
+    "output_saturates_symmetrically",
+    "bad_inputs_raise",
+    "dequantised_output_tracks_float"
+   ]
+  },
+  {
+   "id": "cmp_lora",
+   "camp": "compression",
+   "topic": "Parameter-efficient fine-tuning",
+   "skipped": "",
+   "checks": 14,
+   "ok": true,
+   "problems": [],
+   "mutants": 13,
+   "killed": 13,
+   "alternates": 2,
+   "mutants_passing_obvious_check": 13,
+   "matrix": {
+    "dropout_on_hidden": [
+     "dropout_masks_are_pinned",
+     "merged_adapters_skip_dropout"
+    ],
+    "error_dup_before_type": [
+     "merge_errors_are_atomic"
+    ],
+    "key_before_duplicate": [
+     "merge_errors_are_atomic"
+    ],
+    "lifo_snapshots": [
+     "float32_cycles_restore_bitwise",
+     "float32_any_order_history_independent",
+     "bfloat16_accumulates_in_float32",
+     "bfloat16_unmerge_is_bitwise",
+     "weight_object_and_snapshot",
+     "state_dict_while_merged"
+    ],
+    "merge_uses_alpha": [
+     "gradients_reach_adapters_only",
+     "merged_adapters_skip_dropout",
+     "merged_forward_equals_unmerged",
+     "float32_cycles_restore_bitwise",
+     "float32_any_order_history_independent",
+     "bfloat16_accumulates_in_float32",
+     "bfloat16_unmerge_is_bitwise",
+     "weight_object_and_snapshot"
+    ],
+    "merged_adapters_draw_masks": [
+     "merged_adapters_skip_dropout"
+    ],
+    "merged_sorted": [
+     "merged_forward_equals_unmerged",
+     "float32_any_order_history_independent",
+     "bfloat16_unmerge_is_bitwise",
+     "merge_errors_are_atomic"
+    ],
+    "replaces_the_parameter": [
+     "gradients_reach_adapters_only",
+     "weight_object_and_snapshot"
+    ],
+    "rounds_each_adapter": [
+     "bfloat16_accumulates_in_float32",
+     "bfloat16_unmerge_is_bitwise"
+    ],
+    "state_dict_merged_weight": [
+     "state_dict_while_merged"
+    ],
+    "tolerant_merge": [
+     "merge_errors_are_atomic"
+    ],
+    "unmerge_runtime_before_key": [
+     "merge_errors_are_atomic"
+    ],
+    "unmerge_subtracts": [
+     "float32_cycles_restore_bitwise",
+     "float32_any_order_history_independent",
+     "bfloat16_accumulates_in_float32",
+     "bfloat16_unmerge_is_bitwise",
+     "weight_object_and_snapshot",
+     "state_dict_while_merged"
+    ]
+   },
+   "starter_failed": [
+    "construction_and_zero_init",
+    "unmerged_forward_matches_float64",
+    "gradients_reach_adapters_only",
+    "dropout_masks_are_pinned",
+    "merged_adapters_skip_dropout",
+    "merged_forward_equals_unmerged",
+    "float32_cycles_restore_bitwise",
+    "float32_any_order_history_independent",
+    "bfloat16_accumulates_in_float32",
+    "bfloat16_unmerge_is_bitwise",
+    "merge_errors_are_atomic",
+    "weight_object_and_snapshot",
+    "state_dict_while_merged",
+    "validation"
+   ]
+  },
+  {
+   "id": "dat_inr_converge",
+   "camp": "data",
+   "topic": "Currency grammars, exact accounting and evidence agreement",
+   "skipped": "",
+   "checks": 10,
+   "ok": true,
+   "problems": [],
+   "mutants": 21,
+   "killed": 21,
+   "alternates": 1,
+   "mutants_passing_obvious_check": 21,
+   "matrix": {
+    "accepts_wrong_channel": [
+     "path_isolation"
+    ],
+    "ambient_decimal": [
+     "grouping_and_digit_limits",
+     "hostile_decimal_context"
+    ],
+    "ambiguity_before_signs": [
+     "rejects_ambiguity_and_extraneous_text"
+    ],
+    "and_after_a_scale": [
+     "rejects_ambiguity_and_extraneous_text"
+    ],
+    "ascii_digits_only": [
+     "signed_and_devanagari"
+    ],
+    "ascii_space_only": [
+     "signed_and_devanagari"
+    ],
+    "commas_are_ignored": [
+     "grouping_and_digit_limits"
+    ],
+    "context_gst_tax": [
+     "hostile_decimal_context"
+    ],
+    "drops_word_paise": [
+     "signed_and_devanagari",
+     "words_and_paise"
+    ],
+    "figure_only_choices": [
+     "rejects_ambiguity_and_extraneous_text"
+    ],
+    "figure_plurals_missing": [
+     "mixed_magnitudes",
+     "signed_and_devanagari"
+    ],
+    "generic_ambiguity": [
+     "rejects_ambiguity_and_extraneous_text"
+    ],
+    "lenient_items": [
+     "path_isolation"
+    ],
+    "loose_hyphen_range": [
+     "rejects_ambiguity_and_extraneous_text"
+    ],
+    "majority_passes": [
+     "agreement_states"
+    ],
+    "repeated_scale": [
+     "mixed_magnitudes",
+     "words_and_paise"
+    ],
+    "rounds_subtotal_only": [
+     "rounds_in_accounting_order"
+    ],
+    "shared_scale_table": [
+     "mixed_magnitudes",
+     "words_and_paise"
+    ],
+    "spaced_hyphen_range": [
+     "rejects_ambiguity_and_extraneous_text"
+    ],
+    "subclasses_accepted": [
+     "path_isolation"
+    ],
+    "vocabulary_typos": [
+     "words_and_paise"
+    ]
+   },
+   "starter_failed": [
+    "literal_amounts",
+    "grouping_and_digit_limits",
+    "mixed_magnitudes",
+    "signed_and_devanagari",
+    "words_and_paise",
+    "rejects_ambiguity_and_extraneous_text",
+    "rounds_in_accounting_order",
+    "hostile_decimal_context",
+    "path_isolation",
+    "agreement_states"
+   ]
+  },
+  {
+   "id": "dat_leakage",
+   "camp": "data",
+   "topic": "Similarity, split integrity and held-out rank discrimination",
+   "skipped": "",
+   "checks": 11,
+   "ok": true,
+   "problems": [],
+   "mutants": 12,
+   "killed": 12,
+   "alternates": 1,
+   "mutants_passing_obvious_check": 12,
+   "matrix": {
+    "casefold_first": [
+     "normalized_duplicate_product"
+    ],
+    "drops_missingness": [
+     "missingness_is_evidence",
+     "categorical_crossfit"
+    ],
+    "float_threshold": [
+     "exact_jaccard_boundary"
+    ],
+    "float_values": [
+     "exact_numeric_comparison"
+    ],
+    "global_key_names": [
+     "transitive_namespaced_groups"
+    ],
+    "ignores_inversion": [
+     "numeric_auc_boundary",
+     "missingness_is_evidence",
+     "categorical_crossfit",
+     "unseen_category_prior"
+    ],
+    "in_sample_categories": [
+     "missingness_is_evidence",
+     "categorical_crossfit",
+     "unseen_category_prior",
+     "clean_split_stays_clean"
+    ],
+    "lower_only": [
+     "normalized_duplicate_product"
+    ],
+    "pools_encoded_scores": [
+     "categorical_crossfit",
+     "unseen_category_prior",
+     "clean_split_stays_clean"
+    ],
+    "prior_from_every_row": [
+     "unseen_category_prior"
+    ],
+    "strict_time": [
+     "temporal_cutoff"
+    ],
+    "unseen_is_zero": [
+     "categorical_crossfit",
+     "unseen_category_prior"
+    ]
+   },
+   "starter_failed": [
+    "finds_literal_duplicate",
+    "normalized_duplicate_product",
+    "exact_jaccard_boundary",
+    "transitive_namespaced_groups",
+    "temporal_cutoff",
+    "numeric_auc_boundary",
+    "exact_numeric_comparison",
+    "missingness_is_evidence",
+    "categorical_crossfit",
+    "unseen_category_prior",
+    "clean_split_stays_clean"
+   ]
+  },
+  {
+   "id": "dat_minhash",
+   "camp": "data",
+   "topic": "Data engineering",
+   "skipped": "",
+   "checks": 14,
+   "ok": true,
+   "problems": [],
+   "mutants": 11,
+   "killed": 11,
+   "alternates": 1,
+   "mutants_passing_obvious_check": 11,
+   "matrix": {
+    "bands_divisors_only": [
+     "bands_follow_the_rule",
+     "pipeline_equals_independent_truth",
+     "verification_and_call_discipline"
+    ],
+    "bucket_without_band_id": [
+     "inputs_untouched_outputs_fresh",
+     "candidates_match_brute_force"
+    ],
+    "candidates_all_pairs": [
+     "candidates_scale_past_all_pairs"
+    ],
+    "correlated_params": [
+     "params_follow_the_spec",
+     "estimator_is_unbiased_and_independent",
+     "verification_and_call_discipline"
+    ],
+    "default_shingle_width": [
+     "verification_and_call_discipline"
+    ],
+    "jaccard_counts_duplicates": [
+     "exact_jaccard_semantics"
+    ],
+    "negative_hash_missed": [
+     "errors_and_empty_inputs"
+    ],
+    "overflow_uint64": [
+     "minhash_is_exact_mod_p",
+     "inputs_untouched_outputs_fresh",
+     "pipeline_equals_independent_truth",
+     "verification_and_call_discipline"
+    ],
+    "recursive_union_find": [
+     "clusters_survive_long_chains"
+    ],
+    "sorts_input_inplace": [
+     "inputs_untouched_outputs_fresh"
+    ],
+    "verify_gt_not_ge": [
+     "pipeline_equals_independent_truth",
+     "verification_and_call_discipline"
+    ]
+   },
+   "starter_failed": [
+    "plain_shingles_match_truth",
+    "normalisation_and_short_docs",
+    "minhash_is_exact_mod_p",
+    "params_follow_the_spec",
+    "inputs_untouched_outputs_fresh",
+    "estimator_is_unbiased_and_independent",
+    "bands_follow_the_rule",
+    "exact_jaccard_semantics",
+    "candidates_match_brute_force",
+    "pipeline_equals_independent_truth",
+    "verification_and_call_discipline",
+    "clusters_survive_long_chains",
+    "errors_and_empty_inputs"
+   ]
+  },
+  {
+   "id": "evl_calibration",
+   "camp": "evaluation",
+   "topic": "Calibration",
+   "skipped": "",
+   "checks": 12,
+   "ok": true,
+   "problems": [],
+   "mutants": 11,
+   "killed": 11,
+   "alternates": 1,
+   "mutants_passing_obvious_check": 11,
+   "matrix": {
+    "arithmetic_bins": [
+     "width_edges_any_count"
+    ],
+    "env_zero_dropped": [
+     "width_edges"
+    ],
+    "ignore_flat": [
+     "flat_likelihood"
+    ],
+    "last_argmax": [
+     "argmax_ties"
+    ],
+    "loose_row_sum": [
+     "validation"
+    ],
+    "right_edge": [
+     "width_edges",
+     "width_edges_any_count"
+    ],
+    "split_mass_ties": [
+     "mass_ties",
+     "classwise_all_columns"
+    ],
+    "tight_row_sum": [
+     "validation"
+    ],
+    "unshifted_exp": [
+     "extreme_logits",
+     "shift_and_scale"
+    ],
+    "winning_columns": [
+     "width_edges",
+     "width_edges_any_count",
+     "classwise_all_columns"
+    ],
+    "wrong_cold_bound": [
+     "interior_optimum",
+     "boundary_optima"
+    ]
+   },
+   "starter_failed": [
+    "ordinary_width",
+    "width_edges",
+    "width_edges_any_count",
+    "argmax_ties",
+    "mass_ties",
+    "classwise_all_columns",
+    "interior_optimum",
+    "boundary_optima",
+    "extreme_logits",
+    "shift_and_scale",
+    "validation"
+   ]
+  },
+  {
+   "id": "evl_judge_agreement",
+   "camp": "evaluation",
+   "topic": "Inter-rater agreement",
+   "skipped": "",
+   "checks": 10,
+   "ok": true,
+   "problems": [],
+   "mutants": 8,
+   "killed": 8,
+   "alternates": 1,
+   "mutants_passing_obvious_check": 7,
+   "matrix": {
+    "first_orientation": [
+     "corrected_tie_credit",
+     "wilson_by_problem"
+    ],
+    "linear_ordinal": [
+     "ordinal_distance"
+    ],
+    "reverse_semantics": [
+     "decode_pairs"
+    ],
+    "single_tail": [
+     "binomial_tail",
+     "binomial_small_p"
+    ],
+    "ties_as_position": [
+     "binomial_tail"
+    ],
+    "uniform_chance": [
+     "ordinary_kappa",
+     "degenerate_kappa",
+     "concentrated_marginals"
+    ],
+    "wilson_verdict_units": [
+     "wilson_by_problem"
+    ],
+    "zero_degenerate": [
+     "degenerate_kappa"
+    ]
+   },
+   "starter_failed": [
+    "ordinary_kappa",
+    "ordinal_distance",
+    "concentrated_marginals",
+    "decode_pairs",
+    "corrected_tie_credit",
+    "binomial_tail",
+    "binomial_small_p",
+    "wilson_by_problem",
+    "rejects_bad_labels"
+   ]
+  },
+  {
+   "id": "evl_pass_at_k",
+   "camp": "evaluation",
+   "topic": "Evaluation statistics",
+   "skipped": "",
+   "checks": 10,
+   "ok": true,
+   "problems": [],
+   "mutants": 8,
+   "killed": 8,
+   "alternates": 1,
+   "mutants_passing_obvious_check": 8,
+   "matrix": {
+    "early_zero": [
+     "rejects_invalid_inputs"
+    ],
+    "nearest_quantile": [
+     "varied_percentiles"
+    ],
+    "point_interval": [
+     "enumerated_bootstrap",
+     "varied_percentiles",
+     "frequentist_coverage"
+    ],
+    "pooled_attempts": [
+     "rejects_invalid_inputs",
+     "macro_weight"
+    ],
+    "raw_tail": [
+     "enumerated_bootstrap",
+     "varied_percentiles",
+     "p_value_extremes"
+    ],
+    "truncating_zip": [
+     "rejects_invalid_inputs"
+    ],
+    "unpaired_draws": [
+     "joint_resampling",
+     "varied_percentiles"
+    ],
+    "with_replacement": [
+     "without_replacement",
+     "varied_percentiles"
+    ]
+   },
+   "starter_failed": [
+    "one_draw",
+    "without_replacement",
+    "endpoints",
+    "rejects_invalid_inputs",
+    "macro_weight",
+    "joint_resampling",
+    "enumerated_bootstrap",
+    "varied_percentiles",
+    "p_value_extremes",
+    "frequentist_coverage"
+   ]
+  },
+  {
+   "id": "inf_kv_cache",
+   "camp": "inference",
+   "topic": "LLM inference",
+   "skipped": "",
+   "checks": 14,
+   "ok": true,
+   "problems": [],
+   "mutants": 11,
+   "killed": 11,
+   "alternates": 1,
+   "mutants_passing_obvious_check": 11,
+   "matrix": {
+    "chunk_without_inner_causality": [
+     "empty_row_then_decode",
+     "chunked_decode_any_split",
+     "window_semantics",
+     "prefill_longer_than_window",
+     "eviction_sizes",
+     "truncate_then_append",
+     "truncate_with_window",
+     "truncate_errors_leave_state",
+     "state_validation_and_reset",
+     "isolation"
+    ],
+    "default_rollback_one": [
+     "eviction_sizes"
+    ],
+    "evict_before_attending": [
+     "window_semantics",
+     "prefill_longer_than_window",
+     "eviction_sizes",
+     "truncate_with_window",
+     "truncate_errors_leave_state"
+    ],
+    "nan_in_padded_rows": [
+     "padded_prefill_values",
+     "empty_row_then_decode"
+    ],
+    "outputs_keep_autograd_graph": [
+     "isolation"
+    ],
+    "padding_is_attended": [
+     "padded_prefill_values",
+     "empty_row_then_decode",
+     "positions_survive_padding_in_decode",
+     "chunked_decode_any_split",
+     "window_semantics",
+     "prefill_longer_than_window",
+     "eviction_sizes",
+     "truncate_then_append",
+     "truncate_with_window",
+     "truncate_errors_leave_state",
+     "state_validation_and_reset",
+     "isolation"
+    ],
+    "position_from_column_count": [
+     "empty_row_then_decode",
+     "positions_survive_padding_in_decode",
+     "chunked_decode_any_split",
+     "window_semantics",
+     "prefill_longer_than_window",
+     "eviction_sizes",
+     "truncate_then_append",
+     "truncate_with_window",
+     "truncate_errors_leave_state",
+     "state_validation_and_reset",
+     "isolation"
+    ],
+    "positions_rebased_on_eviction": [
+     "window_semantics",
+     "prefill_longer_than_window",
+     "eviction_sizes",
+     "truncate_with_window",
+     "truncate_errors_leave_state",
+     "state_validation_and_reset",
+     "isolation"
+    ],
+    "prefill_zeroes_caller_padding": [
+     "isolation"
+    ],
+    "rollback_ignored": [
+     "window_semantics",
+     "eviction_sizes",
+     "truncate_with_window",
+     "truncate_errors_leave_state",
+     "state_validation_and_reset",
+     "isolation"
+    ],
+    "truncate_keeps_positions": [
+     "eviction_sizes",
+     "truncate_then_append",
+     "truncate_with_window",
+     "truncate_errors_leave_state",
+     "isolation"
+    ]
+   },
+   "starter_failed": [
+    "single_token_decode_without_padding",
+    "padded_prefill_values",
+    "empty_row_then_decode",
+    "positions_survive_padding_in_decode",
+    "chunked_decode_any_split",
+    "window_semantics",
+    "prefill_longer_than_window",
+    "eviction_sizes",
+    "truncate_then_append",
+    "truncate_with_window",
+    "truncate_errors_leave_state",
+    "constructor_validation",
+    "state_validation_and_reset",
+    "isolation"
+   ]
+  },
+  {
+   "id": "inf_paged_kv",
+   "camp": "inference",
+   "topic": "LLM inference",
+   "skipped": "",
+   "checks": 13,
+   "ok": true,
+   "problems": [],
+   "mutants": 9,
+   "killed": 9,
+   "alternates": 1,
+   "mutants_passing_obvious_check": 9,
+   "matrix": {
+    "append_never_registers": [
+     "block_boundaries",
+     "prefix_index_tracks_live_blocks",
+     "out_of_blocks_is_atomic",
+     "invariants_report",
+     "random_state_machine"
+    ],
+    "copy_keeps_old_refcount": [
+     "lowest_free_block_first",
+     "copy_on_write_partial_block",
+     "prefix_index_tracks_live_blocks",
+     "out_of_blocks_is_atomic",
+     "invariants_report",
+     "returned_state_is_copied",
+     "random_state_machine"
+    ],
+    "copy_on_write_missing": [
+     "lowest_free_block_first",
+     "copy_on_write_partial_block",
+     "prefix_index_tracks_live_blocks",
+     "out_of_blocks_is_atomic",
+     "invariants_report",
+     "returned_state_is_copied",
+     "random_state_machine"
+    ],
+    "free_list_fifo": [
+     "lowest_free_block_first",
+     "fork_shares_everything",
+     "prefix_index_tracks_live_blocks",
+     "errors_and_double_free",
+     "random_state_machine"
+    ],
+    "lookup_stops_at_first_miss": [
+     "prefix_index_tracks_live_blocks",
+     "random_state_machine"
+    ],
+    "negative_block_index": [
+     "errors_and_double_free",
+     "random_state_machine"
+    ],
+    "oom_not_atomic": [
+     "out_of_blocks_is_atomic",
+     "random_state_machine"
+    ],
+    "prefix_key_is_block_content": [
+     "prefix_sharing_needs_the_whole_prefix",
+     "prefix_index_tracks_live_blocks",
+     "random_state_machine"
+    ],
+    "stale_prefix_index": [
+     "prefix_index_tracks_live_blocks",
+     "out_of_blocks_is_atomic",
+     "invariants_report",
+     "random_state_machine"
+    ]
+   },
+   "starter_failed": [
+    "basic_allocate_append_free",
+    "lowest_free_block_first",
+    "block_boundaries",
+    "fork_shares_everything",
+    "copy_on_write_partial_block",
+    "full_blocks_are_never_copied",
+    "prefix_sharing_needs_the_whole_prefix",
+    "prefix_index_tracks_live_blocks",
+    "out_of_blocks_is_atomic",
+    "errors_and_double_free",
+    "invariants_report",
+    "returned_state_is_copied",
+    "random_state_machine"
+   ]
+  },
+  {
+   "id": "inf_sampling",
+   "camp": "inference",
+   "topic": "LLM inference",
+   "skipped": "",
+   "checks": 14,
+   "ok": true,
+   "problems": [],
+   "mutants": 10,
+   "killed": 10,
+   "alternates": 2,
+   "mutants_passing_obvious_check": 10,
+   "matrix": {
+    "penalty_ignores_sign": [
+     "repetition_penalty",
+     "full_pipeline_random"
+    ],
+    "penalty_per_occurrence": [
+     "repetition_penalty",
+     "full_pipeline_random"
+    ],
+    "sample_clamps_to_last_index": [
+     "sample_never_zero"
+    ],
+    "sample_searchsorted_left": [
+     "sample_boundaries",
+     "sample_never_zero"
+    ],
+    "temperature_zero_as_epsilon": [
+     "temperature_zero"
+    ],
+    "top_k_keeps_ties": [
+     "extreme_logits",
+     "top_k_ties",
+     "top_p_tie_order"
+    ],
+    "top_p_drops_crossing_token": [
+     "extreme_logits",
+     "top_p_crossing_token",
+     "top_p_tie_order",
+     "top_p_after_top_k",
+     "min_p_threshold",
+     "full_pipeline_random",
+     "validation"
+    ],
+    "top_p_one_not_disabled": [
+     "top_p_one_is_off"
+    ],
+    "top_p_skips_renormalise": [
+     "top_k_ties",
+     "top_p_tie_order",
+     "top_p_after_top_k",
+     "full_pipeline_random",
+     "validation"
+    ],
+    "top_p_ties_reverse_index": [
+     "extreme_logits",
+     "top_k_ties",
+     "top_p_crossing_token",
+     "top_p_tie_order"
+    ]
+   },
+   "starter_failed": [
+    "plain_softmax",
+    "extreme_logits",
+    "temperature_zero",
+    "top_k_ties",
+    "top_p_crossing_token",
+    "top_p_tie_order",
+    "top_p_after_top_k",
+    "min_p_threshold",
+    "repetition_penalty",
+    "full_pipeline_random",
+    "validation",
+    "sample_boundaries",
+    "sample_never_zero"
+   ]
+  },
+  {
+   "id": "inf_spec_decode",
+   "camp": "inference",
+   "topic": "LLM inference",
+   "skipped": "",
+   "checks": 14,
+   "ok": true,
+   "problems": [],
+   "mutants": 9,
+   "killed": 9,
+   "alternates": 1,
+   "mutants_passing_obvious_check": 9,
+   "matrix": {
+    "bonus_from_previous_row": [
+     "draft_inverse_cdf",
+     "acceptance_rule",
+     "bonus_row_and_no_bonus_after_rejection",
+     "stop_token",
+     "random_scripted_differential",
+     "exact_enumeration",
+     "markov_joint_chi_square"
+    ],
+    "correction_reuses_acceptance_draw": [
+     "acceptance_rule",
+     "bonus_row_and_no_bonus_after_rejection",
+     "residual_correction",
+     "zero_residual_falls_back",
+     "stop_token",
+     "target_called_once_with_all_contexts",
+     "callbacks_may_mutate_arguments",
+     "random_scripted_differential",
+     "exact_enumeration",
+     "markov_joint_chi_square"
+    ],
+    "divide_accept": [
+     "acceptance_rule"
+    ],
+    "eager_acceptance_draws": [
+     "bonus_row_and_no_bonus_after_rejection",
+     "residual_correction",
+     "stop_token",
+     "target_called_once_with_all_contexts",
+     "callbacks_may_mutate_arguments",
+     "random_scripted_differential"
+    ],
+    "fallback_to_draft": [
+     "zero_residual_falls_back"
+    ],
+    "float32_cumsum": [
+     "draft_inverse_cdf",
+     "residual_correction"
+    ],
+    "normalised_residual": [
+     "residual_correction"
+    ],
+    "residual_is_target": [
+     "acceptance_rule",
+     "bonus_row_and_no_bonus_after_rejection",
+     "residual_correction",
+     "random_scripted_differential",
+     "exact_enumeration",
+     "markov_joint_chi_square"
+    ],
+    "stop_token_zero_is_none": [
+     "stop_token",
+     "target_called_once_with_all_contexts",
+     "random_scripted_differential"
+    ]
+   },
+   "starter_failed": [
+    "basic_step",
+    "draft_inverse_cdf",
+    "acceptance_rule",
+    "identical_models_accept_all",
+    "bonus_row_and_no_bonus_after_rejection",
+    "residual_correction",
+    "zero_residual_falls_back",
+    "stop_token",
+    "target_called_once_with_all_contexts",
+    "gamma_zero_and_errors",
+    "callbacks_may_mutate_arguments",
+    "random_scripted_differential",
+    "exact_enumeration",
+    "markov_joint_chi_square"
+   ]
+  },
+  {
+   "id": "knl_ce_memory",
+   "camp": "kernel",
+   "topic": "Memory efficient loss kernels",
+   "skipped": "",
+   "checks": 12,
+   "ok": true,
+   "problems": [],
+   "mutants": 11,
+   "killed": 11,
+   "alternates": 1,
+   "mutants_passing_obvious_check": 11,
+   "matrix": {
+    "all_ignored_nan": [
+     "degenerate_inputs",
+     "inputs_and_outputs"
+    ],
+    "float32_logits": [
+     "memory_budget",
+     "extreme_logits",
+     "float32_contract",
+     "inputs_and_outputs"
+    ],
+    "float32_weight_accumulate": [
+     "memory_budget",
+     "float32_contract",
+     "inputs_and_outputs"
+    ],
+    "full_logits": [
+     "memory_budget",
+     "inputs_and_outputs"
+    ],
+    "ignored_grad_nonzero": [
+     "decimal_small_cases",
+     "ignored_tokens",
+     "every_chunk_size",
+     "memory_budget",
+     "extreme_logits",
+     "float32_contract",
+     "inputs_and_outputs"
+    ],
+    "int64_cast_ignore": [
+     "inputs_and_outputs"
+    ],
+    "mean_over_all": [
+     "decimal_small_cases",
+     "ignored_tokens",
+     "every_chunk_size",
+     "memory_budget",
+     "extreme_logits",
+     "float32_contract",
+     "inputs_and_outputs"
+    ],
+    "naive_saturation": [
+     "saturated_tokens_keep_digits",
+     "inputs_and_outputs"
+    ],
+    "smoothing_single_class_noise": [
+     "degenerate_inputs",
+     "inputs_and_outputs"
+    ],
+    "smoothing_wrong": [
+     "decimal_small_cases",
+     "label_smoothing_matches_torch",
+     "ignored_tokens",
+     "degenerate_inputs",
+     "every_chunk_size",
+     "extreme_logits",
+     "float32_contract",
+     "inputs_and_outputs"
+    ],
+    "unstable_exp": [
+     "decimal_small_cases",
+     "degenerate_inputs",
+     "extreme_logits",
+     "inputs_and_outputs"
+    ]
+   },
+   "starter_failed": [
+    "matches_torch_autograd",
+    "decimal_small_cases",
+    "label_smoothing_matches_torch",
+    "ignored_tokens",
+    "degenerate_inputs",
+    "every_chunk_size",
+    "memory_budget",
+    "extreme_logits",
+    "saturated_tokens_keep_digits",
+    "float32_contract",
+    "inputs_and_outputs",
+    "rejects_bad_arguments"
+   ]
+  },
+  {
+   "id": "knl_fp8_cast",
+   "camp": "kernel",
+   "topic": "Low precision number formats",
+   "skipped": "",
+   "checks": 12,
+   "ok": true,
+   "problems": [],
+   "mutants": 10,
+   "killed": 10,
+   "alternates": 2,
+   "mutants_passing_obvious_check": 9,
+   "matrix": {
+    "bf16_max_clamp": [
+     "bf16_rounding",
+     "torch_oracle_bf16"
+    ],
+    "bf16_nan_payload_kept": [
+     "nan_handling",
+     "bf16_rounding",
+     "torch_oracle_bf16"
+    ],
+    "bf16_nan_to_inf": [
+     "nan_handling",
+     "bf16_rounding",
+     "torch_oracle_bf16"
+    ],
+    "double_rounding_f16": [
+     "typical_values",
+     "fp8_ties_and_neighbours",
+     "fp8_random_with_near_ties",
+     "fp8_overflow_and_saturate",
+     "torch_oracle_fp8",
+     "layouts_and_types"
+    ],
+    "mutates_input": [
+     "fp8_overflow_and_saturate",
+     "nan_handling",
+     "layouts_and_types"
+    ],
+    "nan_sign_kept": [
+     "fp8_random_with_near_ties",
+     "fp8_overflow_and_saturate",
+     "nan_handling",
+     "layouts_and_types"
+    ],
+    "neg_zero_lost": [
+     "fp8_ties_and_neighbours",
+     "signed_zero"
+    ],
+    "overflow_threshold_448": [
+     "fp8_ties_and_neighbours",
+     "fp8_random_with_near_ties",
+     "fp8_overflow_and_saturate",
+     "torch_oracle_fp8",
+     "layouts_and_types"
+    ],
+    "ravel_order": [
+     "layouts_and_types"
+    ],
+    "ties_away_fp8": [
+     "fp8_ties_and_neighbours",
+     "fp8_random_with_near_ties",
+     "fp8_overflow_and_saturate",
+     "signed_zero",
+     "torch_oracle_fp8"
+    ]
+   },
+   "starter_failed": [
+    "typical_values",
+    "decode_exhaustive",
+    "fp8_ties_and_neighbours",
+    "fp8_random_with_near_ties",
+    "fp8_overflow_and_saturate",
+    "nan_handling",
+    "signed_zero",
+    "bf16_rounding",
+    "torch_oracle_fp8",
+    "torch_oracle_bf16",
+    "layouts_and_types",
+    "speed_floor"
+   ]
+  },
+  {
+   "id": "knl_logsumexp",
+   "camp": "kernel",
+   "topic": "Numerical computing",
+   "skipped": "",
+   "checks": 17,
+   "ok": true,
+   "problems": [],
+   "mutants": 17,
+   "killed": 17,
+   "alternates": 1,
+   "mutants_passing_obvious_check": 16,
+   "matrix": {
+    "clipped_gap": [
+     "survives_huge_gaps",
+     "log_softmax_within_ulp",
+     "logsumexp_within_ulp",
+     "logsumexp_under_cancellation"
+    ],
+    "decimal_loop": [
+     "speed"
+    ],
+    "drop_all_maxima": [
+     "survives_large_magnitudes",
+     "ties_at_the_maximum",
+     "positive_infinity",
+     "log_softmax_within_ulp",
+     "logsumexp_within_ulp",
+     "logsumexp_under_cancellation"
+    ],
+    "float32_intermediate": [
+     "float32_contract",
+     "log_softmax_within_ulp",
+     "logsumexp_within_ulp",
+     "logsumexp_under_cancellation"
+    ],
+    "float32_textbook_branch": [
+     "float32_contract"
+    ],
+    "float64_tail": [
+     "log_softmax_within_ulp",
+     "logsumexp_within_ulp",
+     "logsumexp_under_cancellation"
+    ],
+    "fsum_tail": [
+     "log_softmax_within_ulp",
+     "logsumexp_under_cancellation"
+    ],
+    "global_max": [
+     "matches_decimal_on_ordinary_values",
+     "axis_and_keepdims",
+     "single_entry",
+     "float32_contract",
+     "dominant_entry_moves_between_slices",
+     "all_negative_infinity",
+     "positive_infinity",
+     "log_softmax_within_ulp",
+     "logsumexp_within_ulp",
+     "logsumexp_under_cancellation"
+    ],
+    "inf_as_nan": [
+     "positive_infinity",
+     "log_softmax_within_ulp",
+     "logsumexp_within_ulp",
+     "logsumexp_under_cancellation"
+    ],
+    "log1p_forms_sum": [
+     "log_softmax_within_ulp"
+    ],
+    "no_newton_step": [
+     "log_softmax_within_ulp",
+     "logsumexp_under_cancellation"
+    ],
+    "rounded_gap": [
+     "log_softmax_within_ulp",
+     "logsumexp_under_cancellation"
+    ],
+    "single_double_result": [
+     "logsumexp_under_cancellation"
+    ],
+    "squeeze_everything": [
+     "axis_and_keepdims",
+     "log_softmax_within_ulp",
+     "logsumexp_within_ulp",
+     "logsumexp_under_cancellation"
+    ],
+    "subtract_lse_last": [
+     "survives_large_magnitudes",
+     "dominant_entry_relative_accuracy",
+     "dominant_entry_moves_between_slices",
+     "log_softmax_within_ulp",
+     "logsumexp_within_ulp",
+     "logsumexp_under_cancellation"
+    ],
+    "textbook_shift": [
+     "survives_large_magnitudes",
+     "float32_contract",
+     "dominant_entry_relative_accuracy",
+     "dominant_entry_moves_between_slices",
+     "log_softmax_within_ulp",
+     "logsumexp_within_ulp",
+     "logsumexp_under_cancellation"
+    ],
+    "writes_input": [
+     "input_not_modified",
+     "log_softmax_within_ulp",
+     "logsumexp_within_ulp",
+     "logsumexp_under_cancellation"
+    ]
+   },
+   "starter_failed": [
+    "survives_large_magnitudes",
+    "axis_and_keepdims",
+    "float32_contract",
+    "dominant_entry_relative_accuracy",
+    "dominant_entry_moves_between_slices",
+    "all_negative_infinity",
+    "positive_infinity",
+    "empty_inputs",
+    "log_softmax_within_ulp",
+    "logsumexp_within_ulp",
+    "logsumexp_under_cancellation"
+   ]
+  },
+  {
+   "id": "knl_online_softmax",
+   "camp": "kernel",
+   "topic": "Fused attention kernels",
+   "skipped": "",
+   "checks": 13,
+   "ok": true,
+   "problems": [],
+   "mutants": 9,
+   "killed": 9,
+   "alternates": 1,
+   "mutants_passing_obvious_check": 7,
+   "matrix": {
+    "causal_ignores_offset": [
+     "decimal_hand_case",
+     "every_tile_size",
+     "causal_rectangular",
+     "padding_mask",
+     "empty_rows_are_zero",
+     "masked_garbage_is_ignored",
+     "peak_memory",
+     "float32_contract",
+     "explicit_scale"
+    ],
+    "denominator_not_rescaled": [
+     "matches_full_attention",
+     "decimal_hand_case",
+     "every_tile_size",
+     "extreme_and_late_maximum",
+     "causal_rectangular",
+     "padding_mask",
+     "empty_rows_are_zero",
+     "masked_garbage_is_ignored",
+     "peak_memory",
+     "float32_contract",
+     "explicit_scale"
+    ],
+    "finite_mask_value": [
+     "causal_rectangular",
+     "padding_mask",
+     "empty_rows_are_zero",
+     "masked_garbage_is_ignored"
+    ],
+    "float32_throughout": [
+     "float32_contract"
+    ],
+    "full_row_strip": [
+     "causal_rectangular",
+     "empty_rows_are_zero",
+     "peak_memory"
+    ],
+    "masks_scores_after_matmul": [
+     "masked_garbage_is_ignored"
+    ],
+    "nan_on_masked_first_tile": [
+     "causal_rectangular",
+     "padding_mask",
+     "empty_rows_are_zero",
+     "masked_garbage_is_ignored"
+    ],
+    "no_running_max": [
+     "extreme_and_late_maximum"
+    ],
+    "numerator_not_rescaled": [
+     "matches_full_attention",
+     "decimal_hand_case",
+     "every_tile_size",
+     "extreme_and_late_maximum",
+     "causal_rectangular",
+     "padding_mask",
+     "empty_rows_are_zero",
+     "masked_garbage_is_ignored",
+     "peak_memory",
+     "float32_contract",
+     "explicit_scale"
+    ]
+   },
+   "starter_failed": [
+    "decimal_hand_case",
+    "every_tile_size",
+    "extreme_and_late_maximum",
+    "causal_rectangular",
+    "padding_mask",
+    "empty_rows_are_zero",
+    "masked_garbage_is_ignored",
+    "peak_memory",
+    "float32_contract",
+    "inputs_untouched",
+    "explicit_scale",
+    "rejects_bad_arguments"
+   ]
+  },
+  {
+   "id": "knl_topk_throughput",
+   "camp": "kernel",
+   "topic": "Blocked retrieval kernels",
+   "skipped": "",
+   "checks": 12,
+   "ok": true,
+   "problems": [],
+   "mutants": 9,
+   "killed": 9,
+   "alternates": 1,
+   "mutants_passing_obvious_check": 9,
+   "matrix": {
+    "argpartition_ties": [
+     "exact_ties",
+     "every_block_size",
+     "nan_and_inf",
+     "exclusions"
+    ],
+    "ascending_sort_reversed": [
+     "hand_cases",
+     "exact_ties",
+     "every_block_size",
+     "shape_edges",
+     "nan_and_inf",
+     "exclusions",
+     "memory_budget",
+     "inputs_and_outputs",
+     "rejects_bad_arguments"
+    ],
+    "exclude_after_topk": [
+     "hand_cases",
+     "exclusions",
+     "inputs_and_outputs"
+    ],
+    "float32_products": [
+     "float32_ranking_and_scores"
+    ],
+    "full_score_matrix": [
+     "memory_budget"
+    ],
+    "merge_block_first": [
+     "hand_cases",
+     "exact_ties",
+     "every_block_size",
+     "shape_edges",
+     "nan_and_inf",
+     "exclusions",
+     "memory_budget",
+     "inputs_and_outputs",
+     "rejects_bad_arguments"
+    ],
+    "nan_as_neg_inf": [
+     "nan_and_inf",
+     "exclusions"
+    ],
+    "signed_zero_order": [
+     "hand_cases"
+    ],
+    "sorts_exclusions_in_place": [
+     "inputs_and_outputs"
+    ]
+   },
+   "starter_failed": [
+    "matches_brute_force",
+    "hand_cases",
+    "exact_ties",
+    "every_block_size",
+    "shape_edges",
+    "nan_and_inf",
+    "exclusions",
+    "float32_ranking_and_scores",
+    "memory_budget",
+    "speed_floor",
+    "inputs_and_outputs",
+    "rejects_bad_arguments"
+   ]
+  },
+  {
+   "id": "knl_triton_softmax",
+   "camp": "kernel",
+   "topic": "Triton tiling, stable reductions and strided layouts",
+   "skipped": "requires_gpu",
+   "checks": 0,
+   "ok": false,
+   "problems": []
+  },
+  {
+   "id": "mlo_grad_accum",
+   "camp": "mlops",
+   "topic": "Training infrastructure",
+   "skipped": "",
+   "checks": 15,
+   "ok": true,
+   "problems": [],
+   "mutants": 12,
+   "killed": 12,
+   "alternates": 1,
+   "mutants_passing_obvious_check": 11,
+   "matrix": {
+    "clip_per_micro_batch": [
+     "clips_the_global_gradient",
+     "gradient_state_contract",
+     "optimizer_owns_a_subset",
+     "float32_model",
+     "full_trajectory"
+    ],
+    "double_pass_generator": [
+     "generator_consumed_once",
+     "full_trajectory"
+    ],
+    "mean_of_means": [
+     "uneven_micro_batches",
+     "ignore_index_semantics",
+     "empty_and_all_ignored",
+     "regulariser_once",
+     "clips_the_global_gradient",
+     "gradient_state_contract",
+     "optimizer_owns_a_subset",
+     "generator_consumed_once",
+     "float32_model",
+     "full_trajectory"
+    ],
+    "micro_batches_popped_from_the_end": [
+     "generator_consumed_once"
+    ],
+    "nan_on_all_ignored": [
+     "empty_and_all_ignored",
+     "generator_consumed_once",
+     "full_trajectory"
+    ],
+    "no_epsilon_clip": [
+     "clips_the_global_gradient",
+     "gradient_state_contract",
+     "optimizer_owns_a_subset",
+     "full_trajectory"
+    ],
+    "no_zero_grad": [
+     "equal_micro_batches",
+     "uneven_micro_batches",
+     "empty_and_all_ignored",
+     "regulariser_once",
+     "clips_the_global_gradient",
+     "gradient_state_contract",
+     "optimizer_owns_a_subset",
+     "float32_model",
+     "full_trajectory"
+    ],
+    "norm_after_clip": [
+     "clips_the_global_gradient",
+     "optimizer_owns_a_subset",
+     "float32_model",
+     "full_trajectory"
+    ],
+    "optimizer_zero_grad": [
+     "optimizer_owns_a_subset"
+    ],
+    "reg_per_micro_batch": [
+     "nothing_to_learn",
+     "regulariser_once",
+     "clips_the_global_gradient",
+     "float32_model",
+     "full_trajectory"
+    ],
+    "sum_then_backward": [
+     "one_graph_alive_at_a_time"
+    ],
+    "train_mode_before_validation": [
+     "invalid_arguments"
+    ]
+   },
+   "starter_failed": [
+    "equal_micro_batches",
+    "uneven_micro_batches",
+    "ignore_index_semantics",
+    "empty_and_all_ignored",
+    "nothing_to_learn",
+    "regulariser_once",
+    "clips_the_global_gradient",
+    "gradient_state_contract",
+    "optimizer_owns_a_subset",
+    "generator_consumed_once",
+    "training_mode",
+    "float32_model",
+    "full_trajectory",
+    "invalid_arguments"
+   ]
+  },
+  {
+   "id": "mlo_loss_scaling",
+   "camp": "mlops",
+   "topic": "Mixed-precision training",
+   "skipped": "",
+   "checks": 14,
+   "ok": true,
+   "problems": [],
+   "mutants": 9,
+   "killed": 9,
+   "alternates": 1,
+   "mutants_passing_obvious_check": 8,
+   "matrix": {
+    "clip_before_unscale": [
+     "huge_finite_gradients_step_and_clip",
+     "clip_after_unscale",
+     "accumulation_windows_match_simulation",
+     "none_gradients_are_ignored"
+    ],
+    "double_unscale": [
+     "unscale_once_per_iteration"
+    ],
+    "first_group_only": [
+     "skip_detects_every_position",
+     "multiple_optimizers_and_update_errors",
+     "accumulation_windows_match_simulation",
+     "none_gradients_are_ignored"
+    ],
+    "float32_reductions": [
+     "huge_finite_gradients_step_and_clip",
+     "clip_after_unscale"
+    ],
+    "growth_skipped_at_max": [
+     "state_machine_table_and_random_configs"
+    ],
+    "restore_forgets_tracker": [
+     "state_dict_round_trip_mid_growth"
+    ],
+    "scheduler_always_steps": [
+     "scheduler_steps_only_after_a_real_step",
+     "accumulation_windows_match_simulation"
+    ],
+    "tracker_kept_on_backoff": [
+     "state_machine_table_and_random_configs",
+     "accumulation_windows_match_simulation"
+    ],
+    "zero_and_step_anyway": [
+     "unscale_once_per_iteration",
+     "skip_on_nonfinite_basic",
+     "skip_detects_every_position",
+     "state_machine_table_and_random_configs",
+     "multiple_optimizers_and_update_errors",
+     "scheduler_steps_only_after_a_real_step",
+     "accumulation_windows_match_simulation",
+     "none_gradients_are_ignored"
+    ]
+   },
+   "starter_failed": [
+    "scale_multiplies_loss",
+    "unscale_divides_in_place",
+    "unscale_once_per_iteration",
+    "skip_on_nonfinite_basic",
+    "skip_detects_every_position",
+    "huge_finite_gradients_step_and_clip",
+    "state_machine_table_and_random_configs",
+    "multiple_optimizers_and_update_errors",
+    "clip_after_unscale",
+    "scheduler_steps_only_after_a_real_step",
+    "accumulation_windows_match_simulation",
+    "state_dict_round_trip_mid_growth",
+    "none_gradients_are_ignored",
+    "argument_validation"
+   ]
+  },
+  {
+   "id": "mlo_lr_schedule",
+   "camp": "mlops",
+   "topic": "Training infrastructure",
+   "skipped": "",
+   "checks": 14,
+   "ok": true,
+   "problems": [],
+   "mutants": 14,
+   "killed": 14,
+   "alternates": 1,
+   "mutants_passing_obvious_check": 14,
+   "matrix": {
+    "angle_subtraction": [
+     "tail_keeps_relative_accuracy"
+    ],
+    "clamp_past_end": [
+     "end_is_exact_floor",
+     "degenerate_shapes",
+     "defaults"
+    ],
+    "constructor_requires_cosine_phase": [
+     "invalid_arguments"
+    ],
+    "first_group_base_validated": [
+     "invalid_arguments"
+    ],
+    "hf_warmup": [
+     "warmup_ramp",
+     "last_warmup_step_is_base",
+     "restart_boundaries",
+     "degenerate_shapes"
+    ],
+    "live_state_dict": [
+     "state_is_a_snapshot"
+    ],
+    "load_assigns_before_group_check": [
+     "state_is_a_snapshot"
+    ],
+    "mul_then_divide_peak": [
+     "last_warmup_step_is_base"
+    ],
+    "ratio_list_alias": [
+     "scheduler_tracks_function"
+    ],
+    "ratio_one_is_constant_everywhere": [
+     "degenerate_shapes"
+    ],
+    "rebase_on_load": [
+     "resume_is_bitwise",
+     "state_is_a_snapshot"
+    ],
+    "rounded_cycle_split": [
+     "cycle_start_is_base",
+     "restart_boundaries"
+    ],
+    "state_dict_aliases_lists": [
+     "state_is_a_snapshot"
+    ],
+    "textbook_cosine": [
+     "tail_keeps_relative_accuracy",
+     "cycle_start_is_base"
+    ]
+   },
+   "starter_failed": [
+    "warmup_ramp",
+    "last_warmup_step_is_base",
+    "cosine_matches_closed_form",
+    "cosine_offset_by_warmup",
+    "tail_keeps_relative_accuracy",
+    "cycle_start_is_base",
+    "end_is_exact_floor",
+    "restart_boundaries",
+    "degenerate_shapes",
+    "defaults",
+    "invalid_arguments",
+    "scheduler_tracks_function",
+    "resume_is_bitwise",
+    "state_is_a_snapshot"
+   ]
+  },
+  {
+   "id": "mlo_resume",
+   "camp": "mlops",
+   "topic": "Training infrastructure",
+   "skipped": "",
+   "checks": 14,
+   "ok": true,
+   "problems": [],
+   "mutants": 14,
+   "killed": 14,
+   "alternates": 1,
+   "mutants_passing_obvious_check": 13,
+   "matrix": {
+    "checkpoint_saves_trainable_only": [
+     "seeding_does_not_use_string_hash",
+     "resume_anywhere_is_bitwise",
+     "loader_owns_lr_and_warmup",
+     "architecture_mismatch_is_atomic"
+    ],
+    "default_no_shuffle": [
+     "adam_matches_hand_truth"
+    ],
+    "dropout_ignores_seed": [
+     "noise_is_fresh"
+    ],
+    "dropout_same_mask_each_step": [
+     "noise_is_fresh"
+    ],
+    "global_seed_side_effect": [
+     "generators_untouched",
+     "generators_restored_on_error"
+    ],
+    "hash_of_text_seeds_streams": [
+     "seeding_does_not_use_string_hash"
+    ],
+    "ignores_seed_from_blob": [
+     "seeding_does_not_use_string_hash",
+     "resume_anywhere_is_bitwise"
+    ],
+    "load_not_atomic": [
+     "architecture_mismatch_is_atomic"
+    ],
+    "no_optimizer_state": [
+     "seeding_does_not_use_string_hash",
+     "resume_anywhere_is_bitwise",
+     "loader_owns_lr_and_warmup"
+    ],
+    "noise_per_step": [
+     "noise_is_per_sample"
+    ],
+    "per_worker_streams": [
+     "worker_count_is_irrelevant"
+    ],
+    "python_random_not_controlled": [
+     "determinism_under_polluted_globals",
+     "seeding_does_not_use_string_hash",
+     "worker_count_is_irrelevant",
+     "noise_is_fresh",
+     "resume_anywhere_is_bitwise"
+    ],
+    "resume_reshuffles": [
+     "seeding_does_not_use_string_hash",
+     "resume_anywhere_is_bitwise"
+    ],
+    "torch_noise_ignores_seed": [
+     "noise_is_fresh"
+    ]
+   },
+   "starter_failed": [
+    "adam_matches_hand_truth",
+    "epoch_orders_are_permutations",
+    "determinism_under_polluted_globals",
+    "seeding_does_not_use_string_hash",
+    "noise_is_per_sample",
+    "generators_untouched",
+    "generators_restored_on_error",
+    "resume_anywhere_is_bitwise",
+    "loader_owns_lr_and_warmup",
+    "bad_blobs_rejected",
+    "architecture_mismatch_is_atomic",
+    "constructor_validation"
+   ]
+  },
+  {
+   "id": "rag_bm25",
+   "camp": "retrieval",
+   "topic": "Sparse retrieval",
+   "skipped": "",
+   "checks": 10,
+   "ok": true,
+   "problems": [],
+   "mutants": 8,
+   "killed": 8,
+   "alternates": 1,
+   "mutants_passing_obvious_check": 7,
+   "matrix": {
+    "deduped_query": [
+     "repeated_query_terms"
+    ],
+    "descending_doc_ties": [
+     "top_k_order"
+    ],
+    "drops_ubiquitous_terms": [
+     "ordinary_score",
+     "removal_updates",
+     "empty_and_reuse",
+     "top_k_order",
+     "validation_and_atomicity"
+    ],
+    "fixed_b": [
+     "parameter_edges"
+    ],
+    "ignore_empty_docs": [
+     "literal_and_unseen",
+     "length_and_empty_documents",
+     "empty_and_reuse"
+    ],
+    "scan_all_docs": [
+     "sparse_search_speed"
+    ],
+    "stale_lengths": [
+     "removal_updates",
+     "empty_and_reuse"
+    ],
+    "stale_postings": [
+     "removal_updates",
+     "empty_and_reuse"
+    ]
+   },
+   "starter_failed": [
+    "ordinary_score",
+    "repeated_query_terms",
+    "literal_and_unseen",
+    "length_and_empty_documents",
+    "removal_updates",
+    "empty_and_reuse",
+    "parameter_edges",
+    "top_k_order",
+    "validation_and_atomicity",
+    "sparse_search_speed"
+   ]
+  },
+  {
+   "id": "rag_eval_harness",
+   "camp": "retrieval",
+   "topic": "Character evidence, answer metrics and paired ablations",
+   "skipped": "",
+   "checks": 10,
+   "ok": true,
+   "problems": [],
+   "mutants": 13,
+   "killed": 13,
+   "alternates": 1,
+   "mutants_passing_obvious_check": 13,
+   "matrix": {
+    "any_evidence": [
+     "document_character_union",
+     "empty_and_partial_evidence",
+     "four_way_labels",
+     "preserves_input"
+    ],
+    "ascii_tokens": [
+     "unicode_alphanumerics"
+    ],
+    "casefold_first": [
+     "unicode_alphanumerics"
+    ],
+    "counts_nested": [
+     "document_character_union"
+    ],
+    "drops_blank_arms": [
+     "paired_ablations"
+    ],
+    "empty_is_zero": [
+     "empty_and_partial_evidence",
+     "normalized_answers",
+     "unicode_alphanumerics",
+     "paired_ablations",
+     "empty_and_macro_report"
+    ],
+    "empty_report": [
+     "empty_and_macro_report"
+    ],
+    "f1_first_reference": [
+     "normalized_answers"
+    ],
+    "f1_last_reference": [
+     "normalized_answers"
+    ],
+    "one_sided_tail": [
+     "paired_ablations"
+    ],
+    "sorts_in_place": [
+     "preserves_input"
+    ],
+    "unique_tokens": [
+     "normalized_answers"
+    ],
+    "upper_unchecked": [
+     "span_validation"
+    ]
+   },
+   "starter_failed": [
+    "literal_hits",
+    "document_character_union",
+    "empty_and_partial_evidence",
+    "normalized_answers",
+    "unicode_alphanumerics",
+    "four_way_labels",
+    "paired_ablations",
+    "empty_and_macro_report",
+    "span_validation",
+    "preserves_input"
+   ]
+  },
+  {
+   "id": "rag_rank_metrics",
+   "camp": "retrieval",
+   "topic": "Ranking and fusion",
+   "skipped": "",
+   "checks": 9,
+   "ok": true,
+   "problems": [],
+   "mutants": 12,
+   "killed": 12,
+   "alternates": 1,
+   "mutants_passing_obvious_check": 11,
+   "matrix": {
+    "dense_ties": [
+     "fusion_rank_gaps",
+     "fusion_best_duplicate",
+     "fusion_exact_order"
+    ],
+    "duplicate_slots": [
+     "duplicate_slots"
+    ],
+    "first_duplicate_score": [
+     "fusion_best_duplicate"
+    ],
+    "float_accumulator": [
+     "fusion_exact_order"
+    ],
+    "grade_sixty_rejected": [
+     "ideal_sees_unretrieved"
+    ],
+    "linear_gain": [
+     "ordinary_ranking",
+     "duplicate_slots",
+     "ideal_sees_unretrieved"
+    ],
+    "macro_skips_validation": [
+     "invalid_inputs"
+    ],
+    "neg_inf_score_accepted": [
+     "invalid_inputs"
+    ],
+    "raw_entry_ranks": [
+     "fusion_best_duplicate"
+    ],
+    "retrieved_ideal": [
+     "ideal_sees_unretrieved"
+    ],
+    "short_precision": [
+     "cutoff_and_short_lists",
+     "macro_abstentions"
+    ],
+    "zero_for_undefined": [
+     "macro_abstentions"
+    ]
+   },
+   "starter_failed": [
+    "ordinary_ranking",
+    "cutoff_and_short_lists",
+    "duplicate_slots",
+    "ideal_sees_unretrieved",
+    "macro_abstentions",
+    "fusion_rank_gaps",
+    "fusion_best_duplicate",
+    "fusion_exact_order",
+    "invalid_inputs"
+   ]
+  }
+ ]
+}

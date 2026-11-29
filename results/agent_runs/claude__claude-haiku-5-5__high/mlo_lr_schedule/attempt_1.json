@@ -1,0 +1,39 @@
+{
+ "task": "mlo_lr_schedule",
+ "agent": "claude",
+ "model": "claude-haiku-5-5",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 148.5,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "0d3aaaac142e1073",
+ "starter_sha": "da87b9592abb546e",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.016999990000000003,
+ "turns": 8,
+ "tokens": {
+  "input_tokens": 16,
+  "cache_creation_input_tokens": 24334,
+  "cache_read_input_tokens": 153459,
+  "output_tokens": 21194
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 14,
+  "grader_sha": "9f0e1ace87cef9f8"
+ },
+ "solution": "import math\n\n\ndef _check_common(total_steps, warmup_steps, cycles):\n    if total_steps < 1:\n        raise ValueError(\"total_steps must be >= 1\")\n    if warmup_steps < 0:\n        raise ValueError(\"warmup_steps must be >= 0\")\n    if warmup_steps > total_steps:\n        raise ValueError(\"warmup_steps must be <= total_steps\")\n    if cycles < 1:\n        raise ValueError(\"cycles must be >= 1\")\n    d = total_steps - warmup_steps\n    if d > 0 and cycles > d:\n        raise ValueError(\"cycles must be <= total_steps - warmup_steps\")\n\n\ndef _check_rate(base_lr, min_lr_ratio):\n    base = float(base_lr)\n    if not math.isfinite(base) or base <= 0.0:\n        raise ValueError(\"base_lr must be finite and positive\")\n    ratio = float(min_lr_ratio)\n    if not (0.0 <= ratio <= 1.0):  # also rejects NaN\n        raise ValueError(\"min_lr_ratio must be in [0, 1]\")\n    return base, ratio\n\n\ndef _value(step, base, ratio, total_steps, warmup_steps, cycles):\n    \"\"\"Learning rate at `step`; arguments are assumed already validated.\"\"\"\n    lo = base * ratio\n    if step >= total_steps:\n        return lo\n    if step == warmup_steps - 1:\n        return base  # exact peak (R3)\n    if step < warmup_steps:\n        return base * ((step + 1) / warmup_steps)\n    d = total_steps - warmup_steps\n    local = step - warmup_steps\n    # Largest k with (k * d) // cycles <= local.\n    k = ((local + 1) * cycles - 1) // d\n    start = (k * d) // cycles\n    end = ((k + 1) * d) // cycles\n    length = end - start\n    j = local - start\n    if j == 0:\n        return base  # exact restart peak (R3)\n    # (1 + cos(pi*j/L)) / 2 == sin^2(pi*m/(2L)) with m = L - j; this form\n    # keeps full relative precision when the value is close to zero.\n    m = length - j\n    s = math.sin(math.pi * m / (2 * length)) ** 2\n    return lo + (base - lo) * s\n\n\ndef lr_at(step, base_lr, total_steps, warmup_steps=0, min_lr_ratio=0.0, cycles=1):\n    if step < 0:\n        raise ValueError(\"step must be >= 0\")\n    _check_common(total_steps, warmup_steps, cycles)\n    base, ratio = _check_rate(base_lr, min_lr_ratio)\n    return _value(step, base, ratio, total_steps, warmup_steps, cycles)\n\n\ndef _per_group_ratios(min_lr_ratio, n):\n    try:\n        seq = list(min_lr_ratio)\n    except TypeError:\n        return [min_lr_ratio] * n\n    if len(seq) != n:\n        raise ValueError(\"min_lr_ratio sequence must have one entry per param group\")\n    return seq\n\n\nclass WarmupCosine:\n    def __init__(self, optimizer, total_steps, warmup_steps=0, min_lr_ratio=0.0, cycles=1):\n        _check_common(total_steps, warmup_steps, cycles)\n        groups = list(optimizer.param_groups)\n        ratios_in = _per_group_ratios(min_lr_ratio, len(groups))\n        base_lrs = []\n        ratios = []\n        for g, r in zip(groups, ratios_in):\n            b, rr = _check_rate(g[\"lr\"], r)\n            base_lrs.append(b)\n            ratios.append(rr)\n\n        self.optimizer = optimizer\n        self.total_steps = total_steps\n        self.warmup_steps = warmup_steps\n        self.cycles = cycles\n        self.base_lrs = base_lrs\n        self.min_lr_ratios = ratios\n        self.last_step = 0\n        self._apply(self.last_step)\n\n    def _apply(self, step):\n        for g, b, r in zip(self.optimizer.param_groups, self.base_lrs, self.min_lr_ratios):\n            g[\"lr\"] = _value(step, b, r, self.total_steps, self.warmup_steps, self.cycles)\n\n    def step(self):\n        self.last_step += 1\n        self._apply(self.last_step)\n\n    def get_last_lr(self):\n        return [float(g[\"lr\"]) for g in self.optimizer.param_groups]\n\n    def state_dict(self):\n        return {\n            \"last_step\": int(self.last_step),\n            \"total_steps\": self.total_steps,\n            \"warmup_steps\": self.warmup_steps,\n            \"cycles\": self.cycles,\n            \"base_lrs\": [float(b) for b in self.base_lrs],\n            \"min_lr_ratios\": [float(r) for r in self.min_lr_ratios],\n        }\n\n    def load_state_dict(self, state):\n        try:\n            last_step = state[\"last_step\"]\n            total_steps = state[\"total_steps\"]\n            warmup_steps = state[\"warmup_steps\"]\n            cycles = state[\"cycles\"]\n            base_in = list(state[\"base_lrs\"])\n            ratio_in = list(state[\"min_lr_ratios\"])\n        except (KeyError, TypeError) as exc:\n            raise ValueError(\"malformed state dict\") from exc\n\n        groups = list(self.optimizer.param_groups)\n        if len(base_in) != len(groups):\n            raise ValueError(\"state has a different number of param groups\")\n        if len(ratio_in) != len(base_in):\n            raise ValueError(\"state has inconsistent min_lr_ratios\")\n        if last_step < 0:\n            raise ValueError(\"last_step must be >= 0\")\n        _check_common(total_steps, warmup_steps, cycles)\n        pairs = [_check_rate(b, r) for b, r in zip(base_in, ratio_in)]\n\n        # Compute everything before committing anything.\n        new_lrs = [\n            _value(last_step, b, r, total_steps, warmup_steps, cycles) for b, r in pairs\n        ]\n\n        self.total_steps = total_steps\n        self.warmup_steps = warmup_steps\n        self.cycles = cycles\n        self.last_step = int(last_step)\n        self.base_lrs = [b for b, _ in pairs]\n        self.min_lr_ratios = [r for _, r in pairs]\n        for g, v in zip(groups, new_lrs):\n            g[\"lr\"] = v\n"
+}

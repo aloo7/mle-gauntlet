@@ -1,0 +1,65 @@
+{
+ "machine": "Darwin arm64, Python 3.11.15, NumPy 2.4.6",
+ "measurements": [
+  {
+   "task": "knl_online_softmax",
+   "what": "Tiled attention, 2048 x 8192 scores: peak memory",
+   "result": "0.85 MiB against 384 MiB for full attention (450 times less), largest difference 7.5e-16",
+   "raw": {
+    "tiled_bytes": 895232,
+    "full_bytes": 402653974,
+    "max_abs_difference": 7.494005416219807e-16
+   }
+  },
+  {
+   "task": "knl_ce_memory",
+   "what": "Cross entropy and gradients, 4096 tokens x 4096 classes: peak memory",
+   "result": "3.55 MiB against 129 MiB with full logits (36 times less), losses differ by 6.6e-08",
+   "raw": {
+    "chunked_bytes": 3721480,
+    "full_bytes": 134744294,
+    "loss_difference": 6.615270464749301e-08
+   }
+  },
+  {
+   "task": "knl_fp8_cast",
+   "what": "float32 to FP8 E4M3 in NumPy: throughput",
+   "result": "135 million elements per second",
+   "raw": {
+    "elements_per_second": 135183344.7437443
+   }
+  },
+  {
+   "task": "knl_logsumexp",
+   "what": "logsumexp within 0.75 ulp, double-double arrays against a Decimal loop: time",
+   "result": "2.6 ms against 555 ms, 217 times faster",
+   "raw": {
+    "reference_seconds": 0.0025590419536456466,
+    "decimal_seconds": 0.5546607499709353
+   }
+  },
+  {
+   "task": "knl_topk_throughput",
+   "what": "Exact blocked top-10, 32 queries x 4000 rows, against a Python loop: time",
+   "result": "1.30 ms against 50 ms, 39 times faster, same indices: True",
+   "raw": {
+    "reference_seconds": 0.0012995420256629586,
+    "loop_seconds": 0.05034737498499453,
+    "same_indices": 1.0
+   }
+  },
+  {
+   "task": "dat_minhash",
+   "what": "LSH candidates at Jaccard threshold 0.8 (11 bands of 11), 400 pairs per point",
+   "result": "recall 0.863 at 0.85, 0.988 at 0.90, 1.000 at 0.95; false positive rate 0.010 at 0.50, 0.040 at 0.60, 0.220 at 0.70; exact verification then drops every false positive",
+   "raw": {
+    "recall_at_0.852": 0.8625,
+    "recall_at_0.899": 0.9875,
+    "recall_at_0.948": 1.0,
+    "false_positive_rate_at_0.500": 0.01,
+    "false_positive_rate_at_0.600": 0.04,
+    "false_positive_rate_at_0.700": 0.22
+   }
+  }
+ ]
+}

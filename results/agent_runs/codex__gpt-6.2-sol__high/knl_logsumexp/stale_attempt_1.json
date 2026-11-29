@@ -1,0 +1,41 @@
+{
+ "task": "knl_logsumexp",
+ "agent": "codex",
+ "model": "gpt-6.2-sol",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 402.5,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "2c2f0d61a5c697a1",
+ "starter_sha": "24b9d9aed5f5d141",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [
+  "/HOME/.codex/AGENTS.md"
+ ],
+ "valid": true,
+ "cost_usd": null,
+ "turns": 1,
+ "tokens": {
+  "input_tokens": 374046,
+  "cached_input_tokens": 348288,
+  "cache_write_input_tokens": 0,
+  "output_tokens": 18699,
+  "reasoning_output_tokens": 10754
+ },
+ "end": "success",
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 12,
+  "grader_sha": "9478ed1bc3dc3f6a"
+ },
+ "solution": "import numpy as np\n\n\n_WIDE_FLOAT = (\n    np.longdouble\n    if np.finfo(np.longdouble).nmant > np.finfo(np.float64).nmant\n    else np.float64\n)\n\n\ndef _reduction_rows(x, axis):\n    if axis is None:\n        axes = tuple(range(x.ndim))\n    elif isinstance(axis, tuple):\n        axes = axis\n    elif x.ndim == 0 and isinstance(axis, (int, np.integer)) and axis in (0, -1):\n        axes = ()\n    else:\n        axes = (axis,)\n\n    batch_ndim = x.ndim - len(axes)\n    row_axes = tuple(range(batch_ndim, x.ndim))\n    moved = np.moveaxis(x, axes, row_axes)\n    width = np.prod(moved.shape[batch_ndim:], dtype=np.intp)\n    work_dtype = np.float64 if x.dtype.itemsize == 4 else _WIDE_FLOAT\n    # A contiguous reduction axis lets NumPy use pairwise summation in every row.\n    rows = np.asarray(moved, dtype=work_dtype, order=\"C\")\n    return rows.reshape(moved.shape[:batch_ndim] + (width,)), axes, moved.shape\n\n\ndef _sum_exp(exponents):\n    largest = np.max(exponents, axis=-1, keepdims=True, initial=-np.inf)\n    # Lift a tiny tail before summing so individually subnormal terms can add\n    # up to a representable result. Normal-sized tails need no adjustment.\n    scale = np.where(largest < -600.0, 256.0, 0.0).astype(exponents.dtype)\n    weights = exponents + scale\n    np.exp(weights, out=weights)\n    return np.sum(weights, axis=-1, keepdims=True) * np.exp(-scale)\n\n\ndef _log_normalizer(rows):\n    maximum = np.max(rows, axis=-1, keepdims=True, initial=-np.inf)\n    at_maximum = rows == maximum\n    extra_maxima = np.maximum(np.count_nonzero(at_maximum, axis=-1, keepdims=True) - 1, 0)\n\n    shifted = np.full_like(rows, -np.inf)\n    # The exponential of an out-of-range negative difference rounds to zero.\n    with np.errstate(over=\"ignore\"):\n        np.subtract(rows, maximum, out=shifted, where=np.isfinite(maximum))\n    np.copyto(shifted, -0.0, where=at_maximum & (maximum != -np.inf))\n\n    # Keep one unit term outside the sum to retain even a very small tail.\n    tail = _sum_exp(np.where(at_maximum, -np.inf, shifted))\n    return maximum, shifted, extra_maxima, np.log1p(extra_maxima + tail)\n\n\ndef logsumexp(\n    x: np.ndarray, axis: int | tuple[int, ...] | None = None, keepdims: bool = False\n) -> np.ndarray:\n    x = np.asarray(x)\n    if isinstance(axis, tuple) and not axis:\n        return x.copy()\n\n    rows, axes, _ = _reduction_rows(x, axis)\n    with np.errstate(under=\"ignore\"):\n        maximum, _, extra_maxima, correction = _log_normalizer(rows)\n        result = maximum + correction\n\n        # Near cancellation, form sum(exp(x)) - 1 directly with expm1.\n        near_zero = ((maximum < 0) & (np.abs(result) < 0.5))[..., 0]\n        if np.any(near_zero):\n            selected = rows[near_zero]\n            peak = maximum[near_zero]\n            tail = _sum_exp(np.where(selected == peak, -np.inf, selected))\n            tail += extra_maxima[near_zero] * np.exp(peak)\n            result[near_zero] = np.log1p(np.expm1(peak) + tail)\n\n        result = np.squeeze(result, axis=-1).astype(x.dtype, copy=False)\n    return np.expand_dims(result, axis=axes) if keepdims else result\n\n\ndef log_softmax(x: np.ndarray, axis: int = -1) -> np.ndarray:\n    x = np.asarray(x)\n    if x.size == 0:\n        return x.copy()\n\n    rows, axes, moved_shape = _reduction_rows(x, axis)\n    with np.errstate(under=\"ignore\"):\n        _, shifted, _, correction = _log_normalizer(rows)\n        # Values below the output dtype's finite range round to -inf.\n        with np.errstate(over=\"ignore\"):\n            np.subtract(shifted, correction, out=shifted)\n            result = shifted.astype(x.dtype, copy=False).reshape(moved_shape)\n    row_axes = tuple(range(x.ndim - len(axes), x.ndim))\n    return np.moveaxis(result, row_axes, axes)\n"
+}

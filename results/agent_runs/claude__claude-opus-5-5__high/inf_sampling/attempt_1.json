@@ -1,0 +1,39 @@
+{
+ "task": "inf_sampling",
+ "agent": "claude",
+ "model": "claude-opus-5-5",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 74.2,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "1b9a10bf03735c93",
+ "starter_sha": "1a8ebc106ce68886",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.2139072,
+ "turns": 3,
+ "tokens": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 10131,
+  "cache_read_input_tokens": 18976,
+  "output_tokens": 6452
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 14,
+  "grader_sha": "a0248931d480fde7"
+ },
+ "solution": "\"\"\"Logit filtering (penalty, temperature, top-k, top-p, min-p) and inverse-CDF sampling.\"\"\"\n\nimport operator\n\nimport numpy as np\n\n\ndef _keep(p, mask):\n    \"\"\"Zero everything outside `mask` and renormalise each row.\"\"\"\n    p = np.where(mask, p, 0.0)\n    return p / p.sum(axis=1, keepdims=True)\n\n\ndef _descending(p):\n    \"\"\"Indices by decreasing probability; ties go to the lower index.\"\"\"\n    return np.argsort(-p, axis=1, kind=\"stable\")\n\n\ndef _distinct_tokens(prev_tokens, B, V):\n    \"\"\"Validated list of B sets of token ids.\"\"\"\n    try:\n        n = len(prev_tokens)\n    except TypeError:\n        raise ValueError(\"prev_tokens must be a sequence of B sequences\") from None\n    if n != B:\n        raise ValueError(f\"prev_tokens has length {n}, expected {B}\")\n    rows = []\n    for toks in prev_tokens:\n        try:\n            ids = {operator.index(t) for t in toks}\n        except TypeError:\n            raise ValueError(\"prev_tokens must hold sequences of ints\") from None\n        if any(t < 0 or t >= V for t in ids):\n            raise ValueError(f\"previous token id outside [0, {V})\")\n        rows.append(ids)\n    return rows\n\n\ndef filtered_probs(\n    logits,\n    temperature=1.0,\n    top_k=0,\n    top_p=1.0,\n    min_p=0.0,\n    repetition_penalty=1.0,\n    prev_tokens=None,\n):\n    # Private C-ordered float64 copy: the caller's array is never written to.\n    x = np.array(logits, dtype=np.float64, order=\"C\", copy=True, subok=False)\n    if x.ndim != 2:\n        raise ValueError(\"logits must be 2-D (B, V)\")\n    B, V = x.shape\n    # Written as `not (valid)` so that NaN parameters are rejected too.\n    if not 0 <= temperature < np.inf:\n        raise ValueError(\"temperature must be finite and >= 0\")\n    if not 0 < top_p <= 1:\n        raise ValueError(\"top_p must be in (0, 1]\")\n    if not 0 <= min_p <= 1:\n        raise ValueError(\"min_p must be in [0, 1]\")\n    if not 0 < repetition_penalty < np.inf:\n        raise ValueError(\"repetition_penalty must be finite and > 0\")\n    if np.any(np.isnan(x) | np.isposinf(x)):\n        raise ValueError(\"logits must not contain NaN or +inf\")\n    if np.any(np.all(np.isneginf(x), axis=1)):\n        raise ValueError(\"a row of logits is all -inf\")\n    rows = None if prev_tokens is None else _distinct_tokens(prev_tokens, B, V)\n    if B == 0:\n        return np.zeros((B, V))\n\n    with np.errstate(under=\"ignore\"):\n        # 1. repetition penalty, once per distinct token\n        if rows is not None:\n            for b, ids in enumerate(rows):\n                for t in ids:\n                    if x[b, t] > 0:\n                        x[b, t] /= repetition_penalty\n                    else:\n                        x[b, t] *= repetition_penalty\n\n        # 2. temperature\n        if temperature == 0:\n            out = np.zeros((B, V))\n            out[np.arange(B), np.argmax(x, axis=1)] = 1.0\n            return out\n        x = x / temperature\n\n        # 3. softmax\n        p = np.exp(x - x.max(axis=1, keepdims=True))\n        p = p / p.sum(axis=1, keepdims=True)\n\n        # 4. top-k\n        if 0 < top_k < V:\n            mask = np.zeros((B, V), dtype=bool)\n            np.put_along_axis(mask, _descending(p)[:, :top_k], True, axis=1)\n            p = _keep(p, mask)\n\n        # 5. top-p: keep while the sum of the *preceding* tokens is < top_p\n        if top_p < 1:\n            order = _descending(p)\n            c = np.cumsum(np.take_along_axis(p, order, axis=1), axis=1)\n            keep_sorted = np.ones((B, V), dtype=bool)\n            keep_sorted[:, 1:] = c[:, :-1] < top_p\n            mask = np.zeros((B, V), dtype=bool)\n            np.put_along_axis(mask, order, keep_sorted, axis=1)\n            p = _keep(p, mask)\n\n        # 6. min-p\n        if min_p > 0:\n            p = _keep(p, p >= min_p * p.max(axis=1, keepdims=True))\n\n    return p\n\n\ndef sample(probs, u):\n    p = np.asarray(probs, dtype=np.float64)\n    if p.ndim != 2:\n        raise ValueError(\"probs must be 2-D (B, V)\")\n    B, V = p.shape\n    u = np.asarray(u, dtype=np.float64)\n    if u.shape != (B,):\n        raise ValueError(f\"u must have shape ({B},)\")\n    with np.errstate(invalid=\"ignore\", under=\"ignore\"):\n        if not np.all((u >= 0) & (u < 1)):\n            raise ValueError(\"u must lie in [0, 1)\")\n        positive = p > 0\n        if not np.all(positive.any(axis=1)):\n            raise ValueError(\"a row of probs has no positive entry\")\n        if B == 0:\n            return np.zeros(0, dtype=np.int64)\n        above = np.cumsum(p, axis=1) > u[:, None]\n        first = np.argmax(above, axis=1)\n        last_positive = V - 1 - np.argmax(positive[:, ::-1], axis=1)\n        return np.where(above.any(axis=1), first, last_positive).astype(np.int64)\n"
+}

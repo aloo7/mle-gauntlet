@@ -1,0 +1,39 @@
+{
+ "task": "dat_leakage",
+ "agent": "claude",
+ "model": "claude-opus-5-5",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 248.5,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "ec6a8e33bb5b53b7",
+ "starter_sha": "d01c8c616d5edfe0",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.2222964,
+ "turns": 4,
+ "tokens": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 10496,
+  "cache_read_input_tokens": 31982,
+  "output_tokens": 6595
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 11,
+  "grader_sha": "14b247e3ff137a8e"
+ },
+ "solution": "\"\"\"Audit a train/test split for leakage (standard library only).\"\"\"\nimport unicodedata\nfrom collections import Counter, defaultdict\nfrom fractions import Fraction\n\n_HALF = Fraction(1, 2)\n\n\ndef _normalize(text):\n    return \" \".join(unicodedata.normalize(\"NFKC\", text).casefold().split())\n\n\ndef _by_text(rows):\n    out = defaultdict(list)\n    for i, row in enumerate(rows):\n        out[_normalize(row[\"text\"])].append(i)\n    return out\n\n\ndef _exact(train_texts, test_texts):\n    return sorted(\n        (i, j)\n        for text, left in train_texts.items()\n        for i in left\n        for j in test_texts.get(text, ())\n    )\n\n\ndef _near(train_texts, test_texts, size, similarity):\n    def shingles(text):\n        return frozenset(text[k : k + size] for k in range(len(text) - size + 1))\n\n    left = {t: s for t in train_texts if (s := shingles(t))}\n    right = {t: s for t in test_texts if (s := shingles(t))}\n    frequency = Counter(g for side in (left, right) for s in side.values() for g in s)\n    num, den = similarity.numerator, similarity.denominator\n\n    # Any qualifying pair overlaps in at least ceil(similarity * |S|) shingles\n    # for each side S, so it must share a shingle among the rarest\n    # |S| - ceil(similarity * |S|) + 1 of each side (under one total order).\n    def prefix(s):\n        need = -(-num * len(s) // den)\n        return sorted(s, key=lambda g: (frequency[g], g))[: len(s) - need + 1]\n\n    index = defaultdict(list)\n    for text, s in right.items():\n        for g in prefix(s):\n            index[g].append(text)\n\n    near = []\n    for a_text, a in left.items():\n        candidates = set()\n        for g in prefix(a):\n            candidates.update(index.get(g, ()))\n        candidates.discard(a_text)  # exact pair\n        for b_text in candidates:\n            b = right[b_text]\n            small, large = sorted((len(a), len(b)))\n            if small * den < num * large:\n                continue\n            common = len(a & b)\n            union = small + large - common\n            if common * den >= num * union:\n                score = Fraction(common, union)\n                near.extend(\n                    (i, j, score)\n                    for i in train_texts[a_text]\n                    for j in test_texts[b_text]\n                )\n    near.sort()\n    return near\n\n\ndef _groups(train, test):\n    rows = [*train, *test]\n    parent = list(range(len(rows)))\n\n    def find(x):\n        while parent[x] != x:\n            parent[x] = parent[parent[x]]\n            x = parent[x]\n        return x\n\n    first = {}\n    for v, row in enumerate(rows):\n        for namespace, value in row[\"keys\"].items():\n            if value is not None:\n                parent[find(v)] = find(first.setdefault((namespace, value), v))\n\n    n = len(train)\n    components = defaultdict(lambda: ([], []))\n    for v in range(len(rows)):\n        left, right = components[find(v)]\n        if v < n:\n            left.append(v)\n        else:\n            right.append(v - n)\n    return sorted((tuple(a), tuple(b)) for a, b in components.values() if a and b)\n\n\ndef _temporal(train, test):\n    start = min((r[\"time\"] for r in test if r[\"time\"] is not None), default=None)\n    if start is None:\n        return []\n    return [\n        i for i, r in enumerate(train) if r[\"time\"] is not None and r[\"time\"] >= start\n    ]\n\n\ndef _points(tallies):\n    \"\"\"(twice the points, pair count) for (score, negatives, positives) items.\"\"\"\n    merged = {}\n    for score, neg, pos in tallies:\n        entry = merged.setdefault(score, [0, 0])\n        entry[0] += neg\n        entry[1] += pos\n    doubled = negatives = positives = 0\n    for score in sorted(merged):\n        neg, pos = merged[score]\n        doubled += pos * (2 * negatives + neg)\n        negatives += neg\n        positives += pos\n    return doubled, negatives * positives\n\n\ndef _categorical_points(values, targets, folds):\n    total = [0, 0]\n    overall = defaultdict(lambda: [0, 0])\n    fold_total = defaultdict(lambda: [0, 0])\n    by_fold = defaultdict(lambda: defaultdict(lambda: [0, 0]))\n    for value, target, fold in zip(values, targets, folds):\n        for counts in (total, overall[value], fold_total[fold], by_fold[fold][value]):\n            counts[target] += 1\n\n    doubled = pairs = 0\n    for fold, categories in by_fold.items():\n        fold_neg, fold_pos = fold_total[fold]\n        if not fold_neg or not fold_pos:\n            continue\n        out_pos = total[1] - fold_pos\n        out_n = out_pos + total[0] - fold_neg\n        fallback = Fraction(out_pos, out_n) if out_n else _HALF\n        tallies = []\n        for value, (neg, pos) in categories.items():\n            seen_neg, seen_pos = overall[value]\n            p = seen_pos - pos\n            n = p + seen_neg - neg\n            tallies.append((Fraction(p, n) if n else fallback, neg, pos))\n        d, c = _points(tallies)\n        doubled += d\n        pairs += c\n    return doubled, pairs\n\n\ndef _targets(train, numeric, categorical, target_auc):\n    targets = [row[\"target\"] for row in train]\n    folds = [row[\"fold\"] for row in train]\n    found = []\n\n    def check(name, mode, doubled, pairs):\n        if pairs:\n            auc = Fraction(doubled, 2 * pairs)\n            if max(auc, 1 - auc) >= target_auc:\n                found.append((name, mode, auc))\n\n    def simple(pairs):\n        return _points((score, 1 - t, t) for score, t in pairs)\n\n    for is_numeric, names in ((True, numeric), (False, categorical)):\n        for name in names:\n            values = [row[\"features\"].get(name) for row in train]\n            missing = [int(v is None) for v in values]\n            check(name, \"missing\", *simple(zip(missing, targets)))\n            if is_numeric:\n                known = ((v, t) for v, t in zip(values, targets) if v is not None)\n                check(name, \"numeric\", *simple(known))\n            else:\n                check(name, \"categorical\", *_categorical_points(values, targets, folds))\n    found.sort()\n    return found\n\n\ndef audit_leakage(\n    train: list[dict],\n    test: list[dict],\n    *,\n    numeric: tuple[str, ...] = (),\n    categorical: tuple[str, ...] = (),\n    shingle_size: int = 3,\n    similarity: Fraction = Fraction(4, 5),\n    target_auc: Fraction = Fraction(9, 10),\n) -> dict:\n    train_texts = _by_text(train)\n    test_texts = _by_text(test)\n    return {\n        \"exact\": _exact(train_texts, test_texts),\n        \"near\": _near(train_texts, test_texts, shingle_size, Fraction(similarity)),\n        \"groups\": _groups(train, test),\n        \"temporal\": _temporal(train, test),\n        \"targets\": _targets(train, numeric, categorical, Fraction(target_auc)),\n    }\n"
+}

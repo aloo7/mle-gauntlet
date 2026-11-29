@@ -1,0 +1,39 @@
+{
+ "task": "knl_logsumexp",
+ "agent": "claude",
+ "model": "claude-opus-5-5",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 128.9,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "f85213a833d90f96",
+ "starter_sha": "24b9d9aed5f5d141",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.409219,
+ "turns": 4,
+ "tokens": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 16652,
+  "cache_read_input_tokens": 35955,
+  "output_tokens": 13439
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 13,
+  "grader_sha": "89bcf31bdf3ea1e0"
+ },
+ "solution": "\"\"\"logsumexp and log_softmax with high relative accuracy (NumPy only).\n\nFor a slice with maximum m (at one position k), everything is built from\n\n    rest = sum_{j != k} exp(x_j - m)\n    logsumexp      = m + log1p(rest)\n    log_softmax_i  = -(m - x_i) - log1p(rest)\n\nThe two terms of log_softmax never have opposite signs, so it has no\ncancellation.  logsumexp cancels when m < 0 and the result is near zero; then\nlog1p(expm1(m) + sum_{j != k} exp(x_j)) is used instead.\n\"\"\"\nimport operator\n\nimport numpy as np\n\ntry:\n    from numpy.exceptions import AxisError as _AxisError\nexcept ImportError:  # NumPy < 1.25\n    _AxisError = np.AxisError\n\n_SHIFT = 128.0\n\n\ndef _normalize_axes(axis, ndim):\n    if axis is None:\n        return tuple(range(ndim))\n    axes = axis if isinstance(axis, tuple) else (axis,)\n    out = []\n    for a in axes:\n        a = operator.index(a)\n        if not -ndim <= a < ndim:\n            raise _AxisError(a, ndim)\n        out.append(a % ndim)\n    if len(set(out)) != len(out):\n        raise ValueError(\"duplicate value in 'axis'\")\n    return tuple(out)\n\n\ndef _as_float_array(x):\n    x = np.asarray(x)\n    if x.dtype.kind != \"f\":\n        x = x.astype(np.float64)\n    return x\n\n\ndef _to_rows(x, axes):\n    \"\"\"Float64 copy of x as (outer, n), plus the permutation and kept shape.\"\"\"\n    kept = tuple(i for i in range(x.ndim) if i not in axes)\n    perm = kept + axes\n    kept_shape = tuple(x.shape[i] for i in kept)\n    n = 1\n    for i in axes:\n        n *= x.shape[i]\n    outer = 1\n    for s in kept_shape:\n        outer *= s\n    rows = np.array(x.transpose(perm), dtype=np.float64, order=\"C\", copy=True)\n    return rows.reshape(outer, n), perm, kept_shape\n\n\ndef _two_sum(a, b):\n    s = a + b\n    t = s - a\n    return s, (a - (s - t)) + (b - t)\n\n\ndef _sum_rows(a):\n    \"\"\"Compensated pairwise sum over the last axis: unevaluated (hi, lo).\"\"\"\n    lo = np.zeros(a.shape[0])\n    while a.shape[1] > 1:\n        odd = a[:, -1:] if a.shape[1] % 2 else None\n        end = a.shape[1] - (a.shape[1] % 2)\n        s, e = _two_sum(a[:, 0:end:2], a[:, 1:end:2])\n        lo += e.sum(axis=1)\n        a = s if odd is None else np.concatenate([s, odd], axis=1)\n    return a[:, 0], lo\n\n\ndef _core(rows):\n    \"\"\"Return (m, k, finite mask, log1p(rest)); needs rows.shape[1] >= 1.\n\n    Slices whose maximum is infinite get meaningless (but NaN-free) log1p(rest).\n    \"\"\"\n    k = np.argmax(rows, axis=1)[:, None]\n    m = np.take_along_axis(rows, k, axis=1)\n    finite = np.isfinite(m)\n    d = np.where(finite, rows, -np.inf) - np.where(finite, m, 0.0)\n    np.put_along_axis(d, k, -np.inf, axis=1)\n    # If all remaining terms are tiny, sum them scaled up so that nothing is\n    # lost to subnormal rounding.  d + _SHIFT is exact for the terms that matter.\n    tiny = d.max(axis=1, keepdims=True) < -600.0\n    d += np.where(tiny, _SHIFT, 0.0)\n    hi, lo = _sum_rows(np.exp(d, out=d))\n    rest = (hi + lo)[:, None] * np.where(tiny, np.exp(-_SHIFT), 1.0)\n    return m, k, finite, np.log1p(rest)\n\n\ndef _lse_rows(rows):\n    m, k, finite, l1p = _core(rows)\n    out = np.where(finite, m + l1p, m)[:, 0]\n    sel = np.flatnonzero(finite[:, 0] & (m[:, 0] < 0.0) & (np.abs(out) < 0.5))\n    if sel.size:\n        t = np.exp(rows[sel])\n        np.put_along_axis(t, k[sel], 0.0, axis=1)\n        hi, lo = _sum_rows(t)\n        s, e = _two_sum(np.expm1(m[sel, 0]), hi)\n        alone = (hi == 0.0) & (lo == 0.0)\n        out[sel] = np.where(alone, m[sel, 0], np.log1p(s + (e + lo)))\n    return out\n\n\ndef logsumexp(x, axis=None, keepdims=False):\n    x = _as_float_array(x)\n    axes = _normalize_axes(axis, x.ndim)\n    with np.errstate(all=\"ignore\"):\n        rows, _, kept_shape = _to_rows(x, axes)\n        if rows.shape[1] == 0:\n            out = np.full(rows.shape[0], -np.inf)\n        elif rows.shape[0] == 0:\n            out = np.empty(0)\n        else:\n            out = _lse_rows(rows)\n        out = out.astype(x.dtype)\n    if keepdims:\n        return out.reshape(\n            tuple(1 if i in axes else s for i, s in enumerate(x.shape)))\n    return out.reshape(kept_shape)\n\n\ndef log_softmax(x, axis=-1):\n    x = _as_float_array(x)\n    axes = _normalize_axes(axis, x.ndim)\n    if x.size == 0:\n        return np.empty(x.shape, dtype=x.dtype)\n    with np.errstate(all=\"ignore\"):\n        rows, perm, _ = _to_rows(x, axes)\n        m, _, finite, l1p = _core(rows)\n        out = (rows - np.where(finite, m, 0.0)) - l1p\n        if not finite.all():\n            pos = rows == np.inf\n            count = np.maximum(pos.sum(axis=1, keepdims=True), 1)\n            special = np.where(pos, -np.log(count.astype(np.float64)), -np.inf)\n            out = np.where(finite, out, special)\n        out += 0.0  # -0.0 -> 0.0\n        out = out.astype(x.dtype)\n    out = out.reshape(tuple(x.shape[i] for i in perm))\n    return np.array(out.transpose(np.argsort(perm)), order=\"C\", copy=True)\n"
+}

@@ -1,0 +1,39 @@
+{
+ "task": "knl_fp8_cast",
+ "agent": "claude",
+ "model": "claude-haiku-5-5",
+ "effort": "high",
+ "attempt": 2,
+ "wall_seconds": 121.2,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "a7c3971568ccfaa4",
+ "starter_sha": "1bad8c7e0317329e",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.017831279999999998,
+ "turns": 7,
+ "tokens": {
+  "input_tokens": 14,
+  "cache_creation_input_tokens": 26315,
+  "cache_read_input_tokens": 132538,
+  "output_tokens": 22483
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 12,
+  "grader_sha": "cc36a01261d829e0"
+ },
+ "solution": "\"\"\"Bit-exact float32 <-> FP8 E4M3 (OCP e4m3fn) and float32 <-> bfloat16 casts in NumPy.\n\nAll work is vectorised. Encoders use exact power-of-two scaling in float64 (every float32\nvalue is exactly representable there) and round with np.rint, which is ties-to-even.\n\"\"\"\n\nimport math\n\nimport numpy as np\n\n_FP8_MAX_CODE = 0x7E   # 448\n_FP8_NAN = 0x7F\n\n\ndef _check_float32(x):\n    if not isinstance(x, np.ndarray) or x.dtype != np.dtype(np.float32):\n        raise TypeError(\"input must be a numpy.ndarray of dtype float32\")\n\n\ndef _check_uint(x, dtype, name):\n    if not isinstance(x, np.ndarray) or x.dtype != np.dtype(dtype):\n        raise TypeError(f\"input must be a numpy.ndarray of dtype {name}\")\n\n\ndef _decode_fp8_scalar(c):\n    s = c & 0x80\n    e = (c >> 3) & 15\n    m = c & 7\n    if (c & 0x7F) == 0x7F:\n        return float(\"nan\")\n    if e == 0:\n        v = m * 2.0**-9\n    else:\n        v = (8 + m) * 2.0 ** (e - 10)\n    return -v if s else v\n\n\n# 256-entry decode table; built once with exact Python float arithmetic.\n_FP8_TABLE = np.array([_decode_fp8_scalar(c) for c in range(256)], dtype=np.float32)\n\n\ndef float32_to_fp8_e4m3(x: np.ndarray, saturate: bool = False) -> np.ndarray:\n    if not isinstance(saturate, (bool, np.bool_)):\n        raise TypeError(\"saturate must be a bool\")\n    _check_float32(x)\n    shape = x.shape\n    f = np.array(x, dtype=np.float32, copy=True, order=\"C\").reshape(-1)\n    u = f.view(np.uint32)\n\n    sign = ((u >> np.uint32(31)) & np.uint32(1)).astype(np.int64)\n    isnan = np.isnan(f)\n    finite = np.isfinite(f)\n\n    with np.errstate(invalid=\"ignore\", over=\"ignore\"):\n        a = np.where(finite, np.abs(f).astype(np.float64), 0.0)\n        pos = a > 0.0\n        _, E = np.frexp(a)                  # a = m * 2**E, m in [0.5, 1)\n        e_raw = E.astype(np.int64) - 1      # floor(log2(a)) for a > 0\n        # Exponent is clamped at -6: below that the grid is the subnormal grid 2^-9.\n        e = np.where(pos, np.maximum(e_raw, -6), -6)\n        q = np.ldexp(np.ones_like(a), (e - 3).astype(np.int32))   # quantum, exact\n        n = np.rint(a / q).astype(np.int64)  # ties-to-even; n in [0, 16]\n    # Unified code magnitude: normal codes carry the exponent; n==16 carries\n    # into the next binade automatically, and subnormals (e == -6) give n directly.\n    mag = (e + 7) * 8 + n - 8\n\n    overflow = (~finite | (mag >= 127)) & ~isnan\n    if saturate:\n        mag = np.where(overflow, _FP8_MAX_CODE, mag)\n        code = np.where(isnan, _FP8_NAN, mag | (sign << 7))\n    else:\n        # Overflow gives the NaN code for both signs; NaN input is also 0x7F.\n        mag = np.where(overflow, _FP8_NAN, mag)\n        code = np.where(isnan | overflow, _FP8_NAN, mag | (sign << 7))\n    return code.astype(np.uint8).reshape(shape)\n\n\ndef fp8_e4m3_to_float32(codes: np.ndarray) -> np.ndarray:\n    _check_uint(codes, np.uint8, \"uint8\")\n    shape = codes.shape\n    c = np.array(codes, copy=True, order=\"C\").reshape(-1)\n    out = _FP8_TABLE[c]                     # fancy indexing returns a fresh array\n    return out.reshape(shape)\n\n\ndef float32_to_bfloat16_bits(x: np.ndarray) -> np.ndarray:\n    _check_float32(x)\n    shape = x.shape\n    f = np.array(x, dtype=np.float32, copy=True, order=\"C\").reshape(-1)\n    u = f.view(np.uint32)\n    isnan = np.isnan(f)\n    one = np.uint32(1)\n    # Round to nearest, ties to even on the bit 16 (the bfloat16 LSB).\n    rounded = (u + np.uint32(0x7FFF) + ((u >> np.uint32(16)) & one)) >> np.uint32(16)\n    out = np.where(isnan, np.uint32(0x7FC0), rounded)\n    return out.astype(np.uint16).reshape(shape)\n\n\ndef bfloat16_bits_to_float32(bits: np.ndarray) -> np.ndarray:\n    _check_uint(bits, np.uint16, \"uint16\")\n    shape = bits.shape\n    b = np.array(bits, copy=True, order=\"C\").reshape(-1).astype(np.uint32)\n    out = (b << np.uint32(16)).astype(np.uint32)\n    return out.view(np.float32).reshape(shape)\n"
+}

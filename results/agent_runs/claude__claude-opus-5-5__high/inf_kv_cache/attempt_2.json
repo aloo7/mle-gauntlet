@@ -1,0 +1,39 @@
+{
+ "task": "inf_kv_cache",
+ "agent": "claude",
+ "model": "claude-opus-5-5",
+ "effort": "high",
+ "attempt": 2,
+ "wall_seconds": 62.3,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "9d8e02e83d0c8492",
+ "starter_sha": "63e731d0a21e4fc0",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.2249998,
+ "turns": 3,
+ "tokens": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 10962,
+  "cache_read_input_tokens": 19699,
+  "output_tokens": 6667
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 14,
+  "grader_sha": "682b77b3cbf7f537"
+ },
+ "solution": "\"\"\"Multi-head self-attention with a per-row KV cache.\n\nEvery row keeps its own (rotated keys, values) pair plus the count of real tokens seen, so\nleft padding never enters the computation and absolute positions survive eviction/rollback.\n\"\"\"\n\nimport operator\n\nimport torch\n\n\nclass CachedAttention:\n    def __init__(self, wq, wk, wv, wo, n_heads, window=None, rollback=0, rope_base=10000.0):\n        d = wq.shape[0]\n        for w in (wq, wk, wv, wo):\n            if tuple(w.shape) != (d, d):\n                raise ValueError(\"weights must all be (D, D)\")\n        if n_heads < 1 or d < 1 or d % n_heads != 0:\n            raise ValueError(\"D must be divisible by n_heads\")\n        if (d // n_heads) % 2 != 0:\n            raise ValueError(\"head dimension must be even\")\n        if window is not None and window < 1:\n            raise ValueError(\"window must be None or >= 1\")\n        if rollback < 0:\n            raise ValueError(\"rollback must be >= 0\")\n        self.wq, self.wk, self.wv, self.wo = (\n            w.detach().to(torch.float64).clone() for w in (wq, wk, wv, wo)\n        )\n        self.d = d\n        self.h = n_heads\n        self.dh = d // n_heads\n        self.window = window\n        self.rollback = rollback\n        self.freq = torch.tensor(\n            [float(rope_base) ** (-2 * m / self.dh) for m in range(self.dh // 2)],\n            dtype=torch.float64,\n        )\n        # None before the first prefill, else one (k, v, length) per row; k, v are (H, S, dh)\n        # and hold the last S of the row's `length` tokens.\n        self._rows = None\n\n    # ---- helpers ----\n    def _rope(self, t, start):\n        pos = torch.arange(start, start + t.shape[1], dtype=torch.float64)\n        ang = pos[:, None] * self.freq  # (n, dh/2)\n        c, s = ang.cos(), ang.sin()\n        a, b = t[..., 0::2], t[..., 1::2]\n        return torch.stack([a * c - b * s, a * s + b * c], -1).flatten(-2)\n\n    def _split(self, t):\n        return t.reshape(t.shape[0], self.h, self.dh).transpose(0, 1)\n\n    def _empty_row(self):\n        e = torch.zeros(self.h, 0, self.dh, dtype=torch.float64)\n        return e, e.clone(), 0\n\n    def _step(self, row, x):\n        \"\"\"Run real tokens x (L, D), L >= 1, after `row`; return (output, new row).\"\"\"\n        k_old, v_old, n = row\n        L, S = x.shape[0], k_old.shape[1]\n        q = self._rope(self._split(x @ self.wq), n)\n        k = torch.cat([k_old, self._rope(self._split(x @ self.wk), n)], 1)\n        v = torch.cat([v_old, self._split(x @ self.wv)], 1)\n\n        age = torch.arange(S, S + L)[:, None] - torch.arange(S + L)[None, :]\n        blocked = age < 0\n        if self.window is not None:\n            blocked |= age >= min(self.window, S + L)\n        score = q @ k.transpose(-1, -2) / self.dh**0.5\n        p = torch.softmax(score.masked_fill(blocked, float(\"-inf\")), -1)\n        out = (p @ v).transpose(0, 1).reshape(L, self.d) @ self.wo\n\n        if self.window is not None:\n            cap = self.window + self.rollback\n            if S + L > cap:\n                k, v = k[:, -cap:].clone(), v[:, -cap:].clone()\n        return out, (k, v, n + L)\n\n    # ---- API ----\n    @torch.no_grad()\n    def prefill(self, x, pad_mask):\n        if x.dim() != 3 or x.shape[2] != self.d:\n            raise ValueError(\"x must be (B, T, D)\")\n        if tuple(pad_mask.shape) != tuple(x.shape[:2]):\n            raise ValueError(\"pad_mask must be (B, T)\")\n        mask = pad_mask.bool()\n        if bool((mask[:, :-1] & ~mask[:, 1:]).any()):\n            raise ValueError(\"pad_mask must be left padded\")\n        x = x.detach().to(torch.float64)\n        B, T, _ = x.shape\n        out = torch.zeros(B, T, self.d, dtype=torch.float64)\n        rows = []\n        for b, n in enumerate(mask.sum(1).tolist()):\n            row = self._empty_row()\n            if n:\n                out[b, T - n:], row = self._step(row, x[b, T - n:])\n            rows.append(row)\n        self._rows = rows\n        return out\n\n    @torch.no_grad()\n    def decode(self, x_chunk):\n        if self._rows is None:\n            raise RuntimeError(\"decode called before prefill\")\n        if x_chunk.dim() != 3 or x_chunk.shape[0] != len(self._rows) or x_chunk.shape[2] != self.d:\n            raise ValueError(\"x_chunk must be (B, L, D) matching the cache\")\n        x = x_chunk.detach().to(torch.float64)\n        out = torch.zeros(x.shape, dtype=torch.float64)\n        if x.shape[1] == 0:\n            return out\n        rows = []\n        for b, row in enumerate(self._rows):\n            out[b], new = self._step(row, x[b])\n            rows.append(new)\n        self._rows = rows\n        return out\n\n    def truncate(self, n):\n        n = operator.index(n)\n        if n < 0:\n            raise ValueError(\"n must be >= 0\")\n        if n == 0:\n            return\n        if self._rows is None:\n            raise ValueError(\"nothing to truncate\")\n        for k, _, length in self._rows:\n            if length < n:\n                raise ValueError(\"a row has fewer than n tokens\")\n            if self.window is not None and k.shape[1] - n < min(self.window, length - n):\n                raise ValueError(\"truncation reaches evicted keys\")\n        self._rows = [\n            (k[:, : k.shape[1] - n].clone(), v[:, : v.shape[1] - n].clone(), length - n)\n            for k, v, length in self._rows\n        ]\n\n    def lengths(self):\n        return [r[2] for r in self._rows or []]\n\n    def cache_sizes(self):\n        return [r[0].shape[1] for r in self._rows or []]\n"
+}

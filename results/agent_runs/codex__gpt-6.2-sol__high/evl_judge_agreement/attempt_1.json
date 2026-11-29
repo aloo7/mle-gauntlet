@@ -1,0 +1,41 @@
+{
+ "task": "evl_judge_agreement",
+ "agent": "codex",
+ "model": "gpt-6.2-sol",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 146.7,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "a1f18b10b1f7123d",
+ "starter_sha": "4e85ebb99d618d59",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [
+  "/HOME/.codex/AGENTS.md"
+ ],
+ "valid": true,
+ "cost_usd": null,
+ "turns": 1,
+ "tokens": {
+  "input_tokens": 97788,
+  "cached_input_tokens": 84352,
+  "cache_write_input_tokens": 0,
+  "output_tokens": 4327,
+  "reasoning_output_tokens": 1204
+ },
+ "end": "success",
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 10,
+  "grader_sha": "8f3329cc7d3b9e03"
+ },
+ "solution": "\"\"\"Ordinal agreement and paired position-bias statistics.\"\"\"\n\nfrom collections import Counter\nfrom collections.abc import Sequence\nfrom math import sqrt\n\n\ndef cohen_kappa(\n    a: Sequence[int], b: Sequence[int], levels: int, *, weighted: bool = False\n) -> float:\n    n = len(a)\n    if n == 0 or len(b) != n:\n        raise ValueError(\"label sequences must have equal, nonzero lengths\")\n    if levels <= 0:\n        raise ValueError(\"levels must be positive\")\n    if any(not (0 <= x < levels and 0 <= y < levels) for x, y in zip(a, b)):\n        raise ValueError(\"labels must be in range(levels)\")\n\n    if weighted:\n        observed_total = sum((x - y) ** 2 for x, y in zip(a, b))\n        # Sum (x - y)**2 over all n**2 cross-pairs using marginal moments.\n        sum_squares = sum(x * x + y * y for x, y in zip(a, b))\n        expected_total = n * sum_squares - 2 * sum(a) * sum(b)\n    else:\n        observed_total = sum(x != y for x, y in zip(a, b))\n        a_counts, b_counts = Counter(a), Counter(b)\n        expected_matches = sum(count * b_counts[label] for label, count in a_counts.items())\n        expected_total = n * n - expected_matches\n\n    if expected_total == 0:\n        return 1.0\n    # Both disagreements now share the same denominator, n**2.\n    return (expected_total - n * observed_total) / expected_total\n\n\n_SWAP_CATEGORY = {\n    (1, -1): 0,\n    (-1, 1): 1,\n    (0, 0): 2,\n    (1, 0): 3,\n    (-1, 0): 3,\n    (0, 1): 3,\n    (0, -1): 3,\n    (1, 1): 4,\n    (-1, -1): 5,\n}\n\n\ndef _position_p_value(first: int, second: int) -> float:\n    if abs(first - second) <= 1:\n        return 1.0\n\n    votes = first + second\n    term = tail = 1  # C(votes, 0)\n    for i in range(1, min(first, second) + 1):\n        term = term * (votes - i + 1) // i\n        tail += term\n\n    # Keep the ratio exact until the division, including for subnormal results.\n    return (tail << 1) / (1 << votes)\n\n\ndef swap_test(\n    ab: Sequence[int], ba: Sequence[int]\n) -> tuple[tuple[int, int, int, int, int, int], float, float, float, float]:\n    n = len(ab)\n    if n == 0 or len(ba) != n:\n        raise ValueError(\"verdict sequences must have equal, nonzero lengths\")\n\n    counts = [0] * 6\n    margin = 0\n    for first_order, second_order in zip(ab, ba):\n        category = _SWAP_CATEGORY.get((first_order, second_order))\n        if category is None:\n            raise ValueError(\"verdicts must be -1, 0, or 1\")\n        counts[category] += 1\n        # A's credit is (1 + verdict)/2 in AB and (1 - verdict)/2 in BA.\n        margin += first_order - second_order\n\n    rate = (2 * n + margin) / (4 * n)\n    z = 1.959963984540054\n    z_squared = z * z\n    denominator = 1 + z_squared / n\n    center = (rate + z_squared / (2 * n)) / denominator\n    radius = z * sqrt((rate * (1 - rate) + z_squared / (4 * n)) / n) / denominator\n    a_wins, b_wins, both_tie, one_tie, first, second = counts\n    return (\n        (a_wins, b_wins, both_tie, one_tie, first, second),\n        rate,\n        center - radius,\n        center + radius,\n        _position_p_value(first, second),\n    )\n"
+}

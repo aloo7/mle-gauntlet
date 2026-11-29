@@ -1,0 +1,39 @@
+{
+ "task": "evl_judge_agreement",
+ "agent": "claude",
+ "model": "claude-opus-5-5",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 455.5,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "a1f18b10b1f7123d",
+ "starter_sha": "4e85ebb99d618d59",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.2012942,
+ "turns": 4,
+ "tokens": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 8912,
+  "cache_read_input_tokens": 29831,
+  "output_tokens": 6200
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 10,
+  "grader_sha": "8f3329cc7d3b9e03"
+ },
+ "solution": "\"\"\"Ordinal agreement (Cohen's kappa) and paired position-bias accounting.\"\"\"\n\nimport math\nfrom collections import Counter\nfrom collections.abc import Sequence\nfrom operator import index\n\n_Z = 1.959963984540054\n_EXACT_LIMIT = 4096  # vote totals up to this are summed in exact integers\n_FRAC_BITS = 256  # working precision above that limit\n\n\ndef _ints(values, name):\n    try:\n        return [index(v) for v in values]\n    except TypeError as exc:\n        raise ValueError(f\"{name} must contain integers\") from exc\n\n\ndef _check_lengths(x, y):\n    if len(x) != len(y):\n        raise ValueError(\"sequences must have the same length\")\n    if len(x) == 0:\n        raise ValueError(\"sequences must be non-empty\")\n\n\ndef cohen_kappa(a: Sequence[int], b: Sequence[int], levels: int, *,\n                weighted: bool = False) -> float:\n    if levels <= 0:\n        raise ValueError(\"levels must be positive\")\n    _check_lengths(a, b)\n    a, b = _ints(a, \"a\"), _ints(b, \"b\")\n    if any(not 0 <= v < levels for seq in (a, b) for v in seq):\n        raise ValueError(\"label out of range\")\n\n    # Integer totals: observed mean cost = obs / n, expected = exp / n**2.\n    n = len(a)\n    if weighted:\n        obs = sum((x - y) ** 2 for x, y in zip(a, b))\n        exp = (n * (sum(x * x for x in a) + sum(y * y for y in b))\n               - 2 * sum(a) * sum(b))\n    else:\n        obs = sum(x != y for x, y in zip(a, b))\n        ca, cb = Counter(a), Counter(b)\n        exp = n * n - sum(c * cb[v] for v, c in ca.items())\n    if exp == 0:\n        return 1.0\n    return (exp - n * obs) / exp\n\n\ndef _binom_two_sided(f, s):\n    n, k = f + s, min(f, s)\n    if f == s:  # doubled tail includes the centre term, so it is at least 1\n        return 1.0\n    if n <= _EXACT_LIMIT:\n        term = total = 1\n        for i in range(1, k + 1):\n            term = term * (n - i + 1) // i\n            total += term\n        num, den = 2 * total, 1 << n\n    else:\n        # Factor out the largest term C(n, k); the remaining ratios decrease\n        # monotonically and are summed in fixed point until they vanish.\n        term = series = 1 << _FRAC_BITS\n        for i in range(k, 0, -1):\n            term = term * i // (n - i + 1)\n            if not term:\n                break\n            series += term\n        # C(n, k) as mantissa * 2**exponent, keeping far more bits than needed.\n        mantissa, exponent = 1 << _FRAC_BITS, -_FRAC_BITS\n        for i in range(1, k + 1):\n            mantissa = mantissa * (n - i + 1) // i\n            extra = mantissa.bit_length() - _FRAC_BITS\n            if extra > 64:\n                mantissa >>= extra\n                exponent += extra\n        num = mantissa * series\n        shift = n + _FRAC_BITS - exponent - 1\n        if shift >= 0:\n            den = 1 << shift\n        else:\n            num, den = num << -shift, 1\n    # Integer true division is correctly rounded, also for tiny quotients.\n    return 1.0 if num >= den else num / den\n\n\ndef swap_test(ab: Sequence[int], ba: Sequence[int]) -> tuple[\n    tuple[int, int, int, int, int, int], float, float, float, float\n]:\n    _check_lengths(ab, ba)\n    ab, ba = _ints(ab, \"ab\"), _ints(ba, \"ba\")\n    if any(v not in (-1, 0, 1) for seq in (ab, ba) for v in seq):\n        raise ValueError(\"verdicts must be -1, 0 or 1\")\n\n    n = len(ab)\n    pairs = Counter(zip(ab, ba))\n    a_both, b_both = pairs[1, -1], pairs[-1, 1]\n    ties = pairs[0, 0]\n    first, second = pairs[1, 1], pairs[-1, -1]\n    one_tie = n - a_both - b_both - ties - first - second\n    counts = (a_both, b_both, ties, one_tie, first, second)\n\n    # A's signed score per example is ab - ba in [-2, 2]; credit = (2+score)/4.\n    w = (2 * n + sum(ab) - sum(ba)) / (4 * n)\n\n    z2 = _Z * _Z\n    scale = 1 + z2 / n\n    center = (w + z2 / (2 * n)) / scale\n    radius = _Z * math.sqrt((w * (1 - w) + z2 / (4 * n)) / n) / scale\n    return (counts, w, center - radius, center + radius,\n            _binom_two_sided(first, second))\n"
+}

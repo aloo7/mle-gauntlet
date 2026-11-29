@@ -1,0 +1,39 @@
+{
+ "task": "knl_fp8_cast",
+ "agent": "claude",
+ "model": "claude-haiku-5-5",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 99.6,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "a7c3971568ccfaa4",
+ "starter_sha": "1bad8c7e0317329e",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.0157634,
+ "turns": 5,
+ "tokens": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 25589,
+  "cache_read_input_tokens": 71160,
+  "output_tokens": 19866
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 12,
+  "grader_sha": "cc36a01261d829e0"
+ },
+ "solution": "\"\"\"Bit-exact float32 <-> FP8 E4M3 (e4m3fn) and float32 <-> bfloat16 casts, NumPy only.\n\nAll conversions are vectorised. FP8 encoding rounds the exact float32 value (held\nexactly in float64) to the E4M3 grid with np.rint (ties to even), which is exact\nbecause every scale used is a power of two.\n\"\"\"\n\nimport numpy as np\n\n\n# ---------------------------------------------------------------------------\n# Input validation helpers\n# ---------------------------------------------------------------------------\n\ndef _is_float32_array(x):\n    return isinstance(x, np.ndarray) and x.dtype.kind == \"f\" and x.dtype.itemsize == 4\n\n\ndef _is_uint_array(x, itemsize):\n    return isinstance(x, np.ndarray) and x.dtype.kind == \"u\" and x.dtype.itemsize == itemsize\n\n\n# ---------------------------------------------------------------------------\n# FP8 E4M3 decode: 256-entry lookup table, built once with vectorised NumPy.\n# ---------------------------------------------------------------------------\n\ndef _build_fp8_lut():\n    codes = np.arange(256, dtype=np.int64)\n    sign = (codes >> 7) & 1\n    exp = (codes >> 3) & 15\n    man = (codes & 7).astype(np.float64)\n    subnormal = man / 512.0                                   # mantissa * 2^-9\n    normal = (1.0 + man / 8.0) * np.ldexp(1.0, exp - 7)       # (1 + m/8) * 2^(e-7)\n    mag = np.where(exp == 0, subnormal, normal)\n    val = np.where(sign == 1, -mag, mag).astype(np.float32)   # 0x80 -> -0.0\n    val[(codes & 0x7F) == 0x7F] = np.float32(np.nan)          # 0x7F, 0xFF -> NaN\n    return val\n\n\n_FP8_LUT = _build_fp8_lut()\n\n\ndef fp8_e4m3_to_float32(codes):\n    if not _is_uint_array(codes, 1):\n        raise TypeError(\"fp8_e4m3_to_float32 expects a uint8 np.ndarray\")\n    out = np.empty(codes.shape, dtype=np.float32)\n    out[...] = _FP8_LUT[codes.astype(np.intp)]\n    return out\n\n\n# ---------------------------------------------------------------------------\n# FP8 E4M3 encode\n# ---------------------------------------------------------------------------\n\ndef float32_to_fp8_e4m3(x, saturate=False):\n    if not _is_float32_array(x):\n        raise TypeError(\"float32_to_fp8_e4m3 expects a float32 np.ndarray\")\n    if not isinstance(saturate, (bool, np.bool_)):\n        raise TypeError(\"saturate must be a bool\")\n    saturate = bool(saturate)\n    if x.dtype != np.float32:  # e.g. non-native byte order; values are preserved\n        x = x.astype(np.float32)\n\n    is_nan = np.isnan(x)\n    is_inf = np.isinf(x)\n    finite = ~(is_nan | is_inf)\n    neg = np.signbit(x)\n\n    # Magnitudes as exact float64; non-finite replaced by 0 to keep arithmetic clean.\n    a = np.where(finite, np.abs(x), np.float32(0.0)).astype(np.float64)\n\n    # Exponent of a (floor(log2 a)), clamped so that everything below 2^-6 uses\n    # the subnormal spacing 2^-9. Quantum = 2^(e-3) is the E4M3 step at that exponent.\n    _, ex = np.frexp(a)\n    e = np.maximum(ex.astype(np.int64) - 1, -6)\n    quantum = np.ldexp(1.0, e - 3)\n    q = np.rint(a / quantum) * quantum           # rounded magnitude, ties to even\n\n    overflow = (finite & (q > 448.0)) | is_inf\n    q = np.where(overflow, 0.0, q)\n\n    # Encode the rounded magnitude q (an exact E4M3 value, or 0).\n    mq, eqx = np.frexp(q)                        # q = mq * 2^eqx, mq in [0.5, 1)\n    eq = eqx.astype(np.int64) - 1                # q = (2*mq) * 2^eq, 2*mq in [1, 2)\n    subnormal = q < 2.0 ** -6\n    code_sub = (q * 512.0).astype(np.int64)                         # mantissa 0..8\n    code_norm = (eq + 6) * 8 + (mq * 16.0).astype(np.int64)         # ((E+7)<<3)|M\n    code = np.where(subnormal, code_sub, code_norm).astype(np.uint8)\n\n    sgn = neg.astype(np.uint8) << np.uint8(7)\n    base = code | sgn\n    if saturate:\n        ovf = np.uint8(0x7E) | sgn\n    else:\n        ovf = np.uint8(0x7F)\n\n    out = np.where(overflow, ovf, base).astype(np.uint8)\n    out = np.where(is_nan, np.uint8(0x7F), out).astype(np.uint8)\n    return out\n\n\n# ---------------------------------------------------------------------------\n# bfloat16\n# ---------------------------------------------------------------------------\n\ndef float32_to_bfloat16_bits(x):\n    if not _is_float32_array(x):\n        raise TypeError(\"float32_to_bfloat16_bits expects a float32 np.ndarray\")\n    u = np.array(x, dtype=np.float32).view(np.uint32)   # native-order C copy\n    is_nan = (u & np.uint32(0x7FFFFFFF)) > np.uint32(0x7F800000)\n    lsb = (u >> np.uint32(16)) & np.uint32(1)\n    # Round-to-nearest-even on the upper 16 bits. uint32 wraparound only affects\n    # NaN inputs, which are overwritten below.\n    rounded = (u + (np.uint32(0x7FFF) + lsb)) >> np.uint32(16)\n    out = rounded.astype(np.uint16)\n    out = np.where(is_nan, np.uint16(0x7FC0), out).astype(np.uint16)\n    return out\n\n\ndef bfloat16_bits_to_float32(bits):\n    if not _is_uint_array(bits, 2):\n        raise TypeError(\"bfloat16_bits_to_float32 expects a uint16 np.ndarray\")\n    u = np.array(bits, dtype=np.uint16).astype(np.uint32)  # new array\n    u <<= np.uint32(16)\n    return u.view(np.float32)\n"
+}

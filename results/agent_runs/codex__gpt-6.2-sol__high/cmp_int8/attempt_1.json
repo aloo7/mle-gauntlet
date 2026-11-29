@@ -1,0 +1,42 @@
+{
+ "task": "cmp_int8",
+ "agent": "codex",
+ "model": "gpt-6.2-sol",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 381.7,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "3fca2002cd230a0f",
+ "starter_sha": "35bab43a7c9c756b",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [
+  "/HOME/.codex/AGENTS.md"
+ ],
+ "valid": true,
+ "cost_usd": null,
+ "turns": 1,
+ "tokens": {
+  "input_tokens": 188859,
+  "cached_input_tokens": 155008,
+  "cache_write_input_tokens": 0,
+  "output_tokens": 8150,
+  "reasoning_output_tokens": 3084
+ },
+ "end": "success",
+ "message": "Reconnecting... 3/5 (workspace routing discovery timed out)",
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 15,
+  "grader_sha": "c9015e85c098aafc"
+ },
+ "solution": "import math\n\nimport numpy as np\n\n\n_INT32_MIN = -(1 << 31)\n_INT32_MAX = (1 << 31) - 1\n\n\ndef _symmetric_scale(amax):\n    with np.errstate(under=\"ignore\"):\n        return np.where(amax == 0.0, 1.0, amax / 127.0)\n\n\ndef _positive_scale(scale: float) -> float:\n    scale = float(scale)\n    if not math.isfinite(scale) or scale <= 0.0:\n        raise ValueError(\"scale must be positive and finite\")\n    return scale\n\n\ndef _quantize_codes(values: np.ndarray, scales) -> np.ndarray:\n    # Infinite quotients saturate, and zero inputs always have code zero.\n    with np.errstate(over=\"ignore\", under=\"ignore\", divide=\"ignore\"):\n        quotients = np.divide(\n            values, scales, out=np.zeros_like(values), where=values != 0.0\n        )\n    return np.clip(np.rint(quotients), -127, 127).astype(np.int8)\n\n\ndef quantize_weight(w: np.ndarray, axis: int) -> tuple[np.ndarray, np.ndarray]:\n    channels = np.moveaxis(np.asarray(w, dtype=np.float64), axis, 0)\n    amax = np.max(\n        np.abs(channels), axis=tuple(range(1, channels.ndim)), keepdims=True, initial=0.0\n    )\n    scales = _symmetric_scale(amax)\n    codes = _quantize_codes(channels, scales)\n    return np.moveaxis(codes, 0, axis), scales.reshape(channels.shape[0])\n\n\ndef quantize_activation(\n    x: np.ndarray, scale: float | None = None\n) -> tuple[np.ndarray, float]:\n    values = np.asarray(x, dtype=np.float64)\n    if scale is None:\n        scale = float(_symmetric_scale(np.max(np.abs(values), initial=0.0)))\n    else:\n        scale = _positive_scale(scale)\n    return _quantize_codes(values, scale), scale\n\n\ndef fixed_point_multiplier(m: float) -> tuple[int, int]:\n    if not 2.0**-24 <= m < 2.0**7:\n        raise ValueError(\"multiplier must be in [2**-24, 2**7)\")\n    mantissa, exponent = math.frexp(m)\n    multiplier = round(mantissa * (1 << 31))\n    if multiplier == 1 << 31:\n        multiplier = 1 << 30\n        exponent += 1\n    return multiplier, 31 - exponent\n\n\ndef qlinear_forward(xq, x_scale, wq, w_scales, bias, y_scale) -> np.ndarray:\n    for codes in (xq, wq):\n        if not isinstance(codes, np.ndarray) or codes.dtype != np.int8:\n            raise TypeError(\"xq and wq must be int8 NumPy arrays\")\n    if xq.ndim != 2 or wq.ndim != 2 or xq.shape[1] != wq.shape[1]:\n        raise ValueError(\"xq and wq must be matrices with the same inner dimension\")\n\n    channels = wq.shape[0]\n    w_scales = np.asarray(w_scales, dtype=np.float64)\n    if w_scales.shape != (channels,):\n        raise ValueError(\"w_scales must have one entry per output channel\")\n    if not np.all(np.isfinite(w_scales) & (w_scales > 0.0)):\n        raise ValueError(\"weight scales must be positive and finite\")\n    if bias is not None:\n        bias = np.asarray(bias, dtype=np.float64)\n        if bias.shape != (channels,):\n            raise ValueError(\"bias must have one entry per output channel\")\n        if np.any(np.isnan(bias)):\n            raise ValueError(\"bias must not contain NaN\")\n\n    x_scale = _positive_scale(x_scale)\n    y_scale = _positive_scale(y_scale)\n    with np.errstate(over=\"ignore\", under=\"ignore\"):\n        acc_scales = x_scale * w_scales\n        real_multipliers = acc_scales / y_scale\n    multiplier, shift = np.array(\n        [fixed_point_multiplier(m) for m in real_multipliers], dtype=np.int64\n    ).reshape(channels, 2).T\n\n    acc = np.asarray(xq, dtype=np.int32) @ np.asarray(wq, dtype=np.int32).T\n    if bias is not None:\n        with np.errstate(over=\"ignore\", under=\"ignore\"):\n            bias_in_acc_units = bias / acc_scales\n        bias_codes = np.clip(np.rint(bias_in_acc_units), _INT32_MIN, _INT32_MAX)\n        biased = acc.astype(np.int64) + bias_codes.astype(np.int64)\n        acc = np.clip(biased, _INT32_MIN, _INT32_MAX).astype(np.int32)\n\n    product = acc * multiplier\n    magnitude = (np.abs(product) + (np.int64(1) << (shift - 1))) >> shift\n    rounded = np.sign(product) * magnitude\n    return np.clip(rounded, -127, 127).astype(np.int8)\n"
+}

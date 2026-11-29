@@ -1,0 +1,39 @@
+{
+ "task": "mlo_grad_accum",
+ "agent": "claude",
+ "model": "claude-haiku-5-5",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 105.2,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "4957865ea5a12563",
+ "starter_sha": "c847fd3426d444ed",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.015526380000000001,
+ "turns": 9,
+ "tokens": {
+  "input_tokens": 16,
+  "cache_creation_input_tokens": 24500,
+  "cache_read_input_tokens": 140728,
+  "output_tokens": 18435
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 15,
+  "grader_sha": "83430399962ac8b2"
+ },
+ "solution": "import math\n\nimport torch\nimport torch.nn.functional as F\n\n\ndef train_step(model, batches, optimizer, max_norm=None, *, ignore_index=-100, l2=0.0):\n    # R11: validate before anything else happens.\n    if max_norm is not None:\n        mn = float(max_norm)\n        if not (mn > 0):  # also rejects NaN\n            raise ValueError(\"max_norm must be a positive number or None\")\n    lam = float(l2)\n    if not (lam >= 0):  # also rejects NaN\n        raise ValueError(\"l2 must be a non-negative number\")\n\n    # R9: training mode before the first forward pass.\n    model.train()\n\n    # R6: discard every gradient left over from earlier calls.\n    params = list(model.parameters())\n    for p in params:\n        p.grad = None\n\n    # Consume the iterator exactly once, in order. Only (x, y) tensors are kept.\n    micro = list(batches)\n\n    # R1/R2: N is the number of labelled positions over all micro-batches.\n    counts = []\n    for x, y in micro:\n        counts.append(int((y != ignore_index).sum()))\n    N = sum(counts)\n\n    # R1/R2/R8: one micro-batch graph at a time; each backward frees its graph.\n    ce_parts = []\n    if N > 0:\n        for (x, y), n in zip(micro, counts):\n            if n == 0 or x.shape[0] == 0:\n                continue  # contributes exactly zero to loss and gradients\n            logits = model(x)\n            ce = F.cross_entropy(\n                logits.reshape(-1, logits.size(-1)),\n                y.reshape(-1),\n                ignore_index=ignore_index,\n                reduction=\"sum\",\n            )\n            ce_parts.append(float(ce.detach()))\n            (ce / N).backward()\n            del logits, ce\n\n    loss = math.fsum(ce_parts) / N if N > 0 else 0.0\n\n    # R3: the l2 term, counted once, not divided by N. Its gradient is analytic\n    # (2 * l2 * p) and covers every trainable parameter, used or not.\n    if lam > 0:\n        reg = 0.0\n        with torch.no_grad():\n            for p in params:\n                if not p.requires_grad:\n                    continue\n                reg += float((p.detach().double() ** 2).sum())\n                g = (2.0 * lam) * p.detach()\n                if p.grad is None:\n                    p.grad = g\n                else:\n                    p.grad.add_(g)\n        loss += lam * reg\n\n    # R5: global L2 norm of the gradient of J, measured before clipping.\n    grads = [p.grad for p in params if p.grad is not None]\n    with torch.no_grad():\n        sq_terms = [float((g.detach().double() ** 2).sum()) for g in grads]\n        grad_norm = math.sqrt(math.fsum(sq_terms))\n\n        # Clip once on the whole accumulated gradient; never scale up.\n        if max_norm is not None:\n            coef = mn / (grad_norm + 1e-6)\n            if coef < 1:\n                for g in grads:\n                    g.mul_(coef)\n\n    # R7: exactly one step, after the final gradient is in place.\n    optimizer.step()\n\n    return float(loss), float(grad_norm)\n"
+}

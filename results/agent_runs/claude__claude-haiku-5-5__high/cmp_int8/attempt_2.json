@@ -1,0 +1,39 @@
+{
+ "task": "cmp_int8",
+ "agent": "claude",
+ "model": "claude-haiku-5-5",
+ "effort": "high",
+ "attempt": 2,
+ "wall_seconds": 123.3,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "3fca2002cd230a0f",
+ "starter_sha": "35bab43a7c9c756b",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.019650880000000006,
+ "turns": 11,
+ "tokens": {
+  "input_tokens": 22,
+  "cache_creation_input_tokens": 27084,
+  "cache_read_input_tokens": 242438,
+  "output_tokens": 23615
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 15,
+  "grader_sha": "c9015e85c098aafc"
+ },
+ "solution": "import math\n\nimport numpy as np\n\n\n_INT32_MIN = -(2 ** 31)\n_INT32_MAX = 2 ** 31 - 1\n_M_LO = 2.0 ** -24\n_M_HI = 2.0 ** 7\n\n\ndef _positive_finite(value, name):\n    try:\n        f = float(value)\n    except (TypeError, ValueError):\n        raise ValueError(f\"{name} must be a positive finite number\")\n    if not math.isfinite(f) or f <= 0.0:\n        raise ValueError(f\"{name} must be a positive finite number\")\n    return f\n\n\ndef quantize_weight(w, axis):\n    w64 = np.asarray(w, dtype=np.float64)\n    ndim = w64.ndim\n    if ndim < 2:\n        raise ValueError(\"w must have at least 2 dimensions\")\n    if isinstance(axis, bool) or not isinstance(axis, (int, np.integer)):\n        raise ValueError(\"axis must be an int\")\n    ax = int(axis)\n    if not -ndim <= ax < ndim:\n        raise ValueError(\"axis out of range\")\n    ax %= ndim\n\n    other = tuple(i for i in range(ndim) if i != ax)\n    # amax is at least 0 (initial=0.0 also covers empty channels).\n    amax = np.max(np.abs(w64), axis=other, initial=0.0)\n    zero = amax == 0.0\n    scale = np.where(zero, 1.0, amax / 127.0).astype(np.float64)\n\n    bshape = [1] * ndim\n    bshape[ax] = scale.shape[0]\n    s_b = scale.reshape(bshape)\n    with np.errstate(over=\"ignore\", under=\"ignore\", invalid=\"ignore\", divide=\"ignore\"):\n        q = np.rint(w64 / s_b)\n    q = np.clip(q, -127.0, 127.0)\n    q = np.where(np.isnan(q), 0.0, q)\n    return q.astype(np.int8), scale\n\n\ndef quantize_activation(x, scale=None):\n    x64 = np.asarray(x, dtype=np.float64)\n    if scale is None:\n        if x64.size == 0:\n            s = 1.0\n        else:\n            amax = float(np.max(np.abs(x64)))\n            s = 1.0 if amax == 0.0 else amax / 127.0\n    else:\n        s = _positive_finite(scale, \"scale\")\n    with np.errstate(over=\"ignore\", under=\"ignore\", invalid=\"ignore\", divide=\"ignore\"):\n        q = np.rint(x64 / s)\n    q = np.clip(q, -127.0, 127.0)\n    q = np.where(np.isnan(q), 0.0, q)\n    return q.astype(np.int8), float(s)\n\n\ndef fixed_point_multiplier(m):\n    try:\n        mf = float(m)\n    except (TypeError, ValueError):\n        raise ValueError(\"m must be a float\")\n    if not math.isfinite(mf) or not (_M_LO <= mf < _M_HI):\n        raise ValueError(\"m outside [2**-24, 2**7)\")\n    mant, e = math.frexp(mf)\n    # round half to even, exactly like np.rint\n    mult = round(mant * 2.0 ** 31)\n    if mult == 2 ** 31:\n        mult = 2 ** 30\n        shift = 31 - (e + 1)\n    else:\n        shift = 31 - e\n    return int(mult), int(shift)\n\n\ndef qlinear_forward(xq, x_scale, wq, w_scales, bias, y_scale):\n    if not (isinstance(xq, np.ndarray) and xq.dtype == np.int8):\n        raise TypeError(\"xq must be an int8 np.ndarray\")\n    if not (isinstance(wq, np.ndarray) and wq.dtype == np.int8):\n        raise TypeError(\"wq must be an int8 np.ndarray\")\n    if xq.ndim != 2:\n        raise ValueError(\"xq must be 2-D\")\n    if wq.ndim != 2:\n        raise ValueError(\"wq must be 2-D\")\n    N, K = xq.shape\n    M, K2 = wq.shape\n    if K != K2:\n        raise ValueError(\"mismatched K\")\n\n    xs = _positive_finite(x_scale, \"x_scale\")\n    ys = _positive_finite(y_scale, \"y_scale\")\n\n    try:\n        ws = np.asarray(w_scales, dtype=np.float64)\n    except (TypeError, ValueError):\n        raise ValueError(\"w_scales must be a float array\")\n    if ws.shape != (M,):\n        raise ValueError(\"w_scales has wrong shape\")\n    if not np.all(np.isfinite(ws)) or np.any(ws <= 0.0):\n        raise ValueError(\"w_scales entries must be positive and finite\")\n\n    if bias is not None:\n        try:\n            b = np.asarray(bias, dtype=np.float64)\n        except (TypeError, ValueError):\n            raise ValueError(\"bias must be a float array\")\n        if b.shape != (M,):\n            raise ValueError(\"bias has wrong shape\")\n        if np.any(np.isnan(b)):\n            raise ValueError(\"bias must not contain NaN\")\n\n    with np.errstate(all=\"ignore\"):\n        denom = xs * ws          # x_scale * w_scales_j\n        m = denom / ys           # m_j\n    mult = np.empty(M, dtype=np.int64)\n    shift = np.empty(M, dtype=np.int64)\n    for j in range(M):\n        mu, sh = fixed_point_multiplier(float(m[j]))  # raises ValueError\n        mult[j] = mu\n        shift[j] = sh\n\n    if bias is None:\n        bq = np.zeros(M, dtype=np.int64)\n    else:\n        with np.errstate(all=\"ignore\"):\n            q = np.rint(b / denom)\n            q = np.clip(q, float(_INT32_MIN), float(_INT32_MAX))\n        bq = q.astype(np.int64)\n\n    # Exact integer dot product (int64 so nothing can wrap for any K).\n    dot = xq.astype(np.int64) @ wq.astype(np.int64).T\n    acc = np.clip(dot + bq[None, :], _INT32_MIN, _INT32_MAX)\n\n    # Integer-only requantisation: round half away from zero.\n    v = acc * mult[None, :]                  # |v| <= 2**62, fits int64\n    absv = np.abs(v)\n    half = np.left_shift(np.int64(1), shift - 1)\n    r_abs = np.right_shift(absv + half[None, :], shift[None, :])\n    r = np.where(v < 0, -r_abs, r_abs)\n\n    return np.clip(r, -127, 127).astype(np.int8)\n"
+}

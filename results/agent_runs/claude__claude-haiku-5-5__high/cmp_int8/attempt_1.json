@@ -1,0 +1,39 @@
+{
+ "task": "cmp_int8",
+ "agent": "claude",
+ "model": "claude-haiku-5-5",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 180.9,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "3fca2002cd230a0f",
+ "starter_sha": "35bab43a7c9c756b",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.03137781,
+ "turns": 15,
+ "tokens": {
+  "input_tokens": 30,
+  "cache_creation_input_tokens": 40795,
+  "cache_read_input_tokens": 519281,
+  "output_tokens": 36046
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 15,
+  "grader_sha": "c9015e85c098aafc"
+ },
+ "solution": "import math\nimport numbers\n\nimport numpy as np\n\n_QMAX = 127\n_I32_MIN = -(2 ** 31)\n_I32_MAX = 2 ** 31 - 1\n_M_LO = 2.0 ** -24\n_M_HI = 2.0 ** 7\n\n\ndef _codes(ratio):\n    \"\"\"clip(rint(ratio), -127, 127) as int8 (ratio is finite or +-inf).\"\"\"\n    return np.clip(np.rint(ratio), -_QMAX, _QMAX).astype(np.int8)\n\n\ndef quantize_weight(w, axis):\n    w64 = np.asarray(w, dtype=np.float64)  # never written to\n    nd = w64.ndim\n    if nd < 2:\n        raise ValueError(\"w must have at least 2 dimensions\")\n    if isinstance(axis, bool) or not isinstance(axis, (int, np.integer)):\n        raise TypeError(\"axis must be an int\")\n    ax = int(axis)\n    if not -nd <= ax < nd:\n        raise ValueError(\"axis out of range\")\n    ax %= nd\n\n    C = w64.shape[ax]\n    rest = math.prod(s for i, s in enumerate(w64.shape) if i != ax)\n    bshape = [1] * nd\n    bshape[ax] = C\n    bshape = tuple(bshape)\n\n    if C > 0 and rest > 0:\n        amax = np.moveaxis(np.abs(w64), ax, 0).reshape(C, rest).max(axis=1)\n    else:\n        amax = np.zeros(C, dtype=np.float64)\n\n    zero = amax == 0.0\n    with np.errstate(all=\"ignore\"):\n        raw = amax / 127.0\n        # amax > 0 but amax/127 underflows to 0: divide via amax instead.\n        tiny = (~zero) & (raw == 0.0)\n        scales = np.where(zero, 1.0, raw).astype(np.float64)\n\n        div = np.where(tiny, 1.0, scales).reshape(bshape)\n        ratio = w64 / div\n        if tiny.any():\n            alt_div = np.where(tiny, amax, 1.0).reshape(bshape)\n            alt = (w64 / alt_div) * 127.0\n            ratio = np.where(tiny.reshape(bshape), alt, ratio)\n\n    return _codes(ratio), scales\n\n\ndef quantize_activation(x, scale=None):\n    x64 = np.asarray(x, dtype=np.float64)\n    if scale is None:\n        if x64.size == 0:\n            s = 1.0\n        else:\n            amax = float(np.max(np.abs(x64)))\n            s = amax / 127.0 if amax > 0.0 else 1.0\n        tiny_amax = None\n        if s == 0.0:  # amax > 0 but amax/127 underflowed\n            tiny_amax = amax\n    else:\n        try:\n            s = float(scale)\n        except (TypeError, ValueError):\n            raise ValueError(\"scale must be a positive finite float\")\n        if not math.isfinite(s) or s <= 0.0:\n            raise ValueError(\"scale must be a positive finite float\")\n        tiny_amax = None\n\n    with np.errstate(all=\"ignore\"):\n        if tiny_amax is None:\n            ratio = x64 / s\n        else:\n            ratio = (x64 / tiny_amax) * 127.0\n    return _codes(ratio), float(s)\n\n\ndef fixed_point_multiplier(m):\n    try:\n        mf = float(m)\n    except (TypeError, ValueError):\n        raise ValueError(\"m must be a real number\")\n    if not math.isfinite(mf) or not (_M_LO <= mf < _M_HI):\n        raise ValueError(\"m outside [2**-24, 2**7)\")\n    mant, e = math.frexp(mf)\n    mult = round(mant * 2.0 ** 31)  # Python round() on float: half to even\n    shift = 31 - e\n    if mult == 2 ** 31:\n        mult = 2 ** 30\n        shift = 31 - (e + 1)\n    return int(mult), int(shift)\n\n\ndef _pos_finite(v, name):\n    if not isinstance(v, numbers.Real):\n        raise ValueError(f\"{name} must be a positive finite float\")\n    f = float(v)\n    if not math.isfinite(f) or f <= 0.0:\n        raise ValueError(f\"{name} must be a positive finite float\")\n    return f\n\n\ndef qlinear_forward(xq, x_scale, wq, w_scales, bias, y_scale):\n    # ---- validation (R8) ----\n    if not (isinstance(xq, np.ndarray) and xq.dtype == np.int8):\n        raise TypeError(\"xq must be an int8 numpy array\")\n    if not (isinstance(wq, np.ndarray) and wq.dtype == np.int8):\n        raise TypeError(\"wq must be an int8 numpy array\")\n    if xq.ndim != 2 or wq.ndim != 2:\n        raise ValueError(\"xq and wq must be 2-D\")\n    N, K = xq.shape\n    M, K2 = wq.shape\n    if K != K2:\n        raise ValueError(\"mismatched K between xq and wq\")\n\n    xs = _pos_finite(x_scale, \"x_scale\")\n    ys = _pos_finite(y_scale, \"y_scale\")\n\n    ws = np.asarray(w_scales, dtype=np.float64)\n    if ws.shape != (M,):\n        raise ValueError(\"w_scales must have shape (M,)\")\n    if not np.all(np.isfinite(ws)) or np.any(ws <= 0.0):\n        raise ValueError(\"w_scales entries must be positive and finite\")\n\n    b = None\n    if bias is not None:\n        b = np.asarray(bias, dtype=np.float64)\n        if b.shape != (M,):\n            raise ValueError(\"bias must have shape (M,)\")\n        if np.isnan(b).any():\n            raise ValueError(\"bias must not contain NaN\")\n\n    with np.errstate(all=\"ignore\"):\n        denom = xs * ws                  # x_scale * w_scales_j, float64\n        m = denom / ys                   # m_j, float64\n    if not np.all(np.isfinite(m)) or np.any(m < _M_LO) or np.any(m >= _M_HI):\n        raise ValueError(\"requantisation multiplier outside [2**-24, 2**7)\")\n\n    # ---- int32 accumulator (R5) ----\n    # Every partial sum is an integer with |.| <= K * 2**14 <= 2**30, so the\n    # float64 BLAS product is exact and equals the int32 dot product.\n    dot = xq.astype(np.float64) @ wq.astype(np.float64).T\n    acc = dot.astype(np.int64)\n    if b is not None:\n        with np.errstate(all=\"ignore\"):\n            bq = np.clip(np.rint(b / denom), _I32_MIN, _I32_MAX).astype(np.int64)\n        acc = acc + bq[None, :]\n    acc = np.clip(acc, _I32_MIN, _I32_MAX)\n\n    # ---- requantisation, integer only (R6) ----\n    mults = np.empty(M, dtype=np.int64)\n    shifts = np.empty(M, dtype=np.int64)\n    for j in range(M):\n        mu, sh = fixed_point_multiplier(float(m[j]))\n        mults[j] = mu\n        shifts[j] = sh\n\n    v = acc * mults[None, :]             # |v| <= 2**31 * 2**31 = 2**62\n    a = np.abs(v)\n    half = np.left_shift(np.int64(1), shifts - 1)  # shifts >= 23\n    mag = np.right_shift(a + half[None, :], shifts[None, :])\n    r = np.sign(v) * mag                 # round half away from zero\n\n    # ---- saturation (R7) ----\n    return np.clip(r, -_QMAX, _QMAX).astype(np.int8)\n"
+}

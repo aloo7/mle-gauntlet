@@ -1,0 +1,39 @@
+{
+ "task": "knl_online_softmax",
+ "agent": "claude",
+ "model": "claude-opus-5-5",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 115.7,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "4fbfb05bc63113fb",
+ "starter_sha": "41d8875d41eaeb6c",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.35090560000000004,
+ "turns": 4,
+ "tokens": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 14609,
+  "cache_read_input_tokens": 37608,
+  "output_tokens": 11324
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 13,
+  "grader_sha": "93f464236b94bed4"
+ },
+ "solution": "import math\n\nimport numpy as np\n\n\ndef _block_size(value, name):\n    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):\n        raise ValueError(f\"{name} must be an integer, got {value!r}\")\n    if value < 1:\n        raise ValueError(f\"{name} must be at least 1, got {value!r}\")\n    return int(value)\n\n\ndef _validate(q, k, v, mask):\n    for name, a in ((\"q\", q), (\"k\", k), (\"v\", v)):\n        if not isinstance(a, np.ndarray) or a.ndim != 4:\n            raise ValueError(f\"{name} must be a 4-D np.ndarray\")\n    if q.dtype not in (np.dtype(np.float32), np.dtype(np.float64)):\n        raise TypeError(f\"dtype must be float32 or float64, got {q.dtype}\")\n    if k.dtype != q.dtype or v.dtype != q.dtype:\n        raise TypeError(\"q, k and v must share one dtype\")\n    if not (q.shape[:2] == k.shape[:2] == v.shape[:2]):\n        raise ValueError(\"q, k and v must agree on B and H\")\n    if q.shape[3] != k.shape[3]:\n        raise ValueError(\"q and k must agree on D\")\n    if k.shape[2] != v.shape[2]:\n        raise ValueError(\"k and v must agree on Nk\")\n    if mask is not None:\n        if not isinstance(mask, np.ndarray) or mask.dtype != np.bool_:\n            raise ValueError(\"key_padding_mask must be a bool np.ndarray\")\n        if mask.shape != (k.shape[0], k.shape[2]):\n            raise ValueError(\"key_padding_mask must have shape (B, Nk)\")\n\n\ndef _key_tile(a, j0, j1, keep):\n    \"\"\"a[:, :, j0:j1] as float64, with the masked positions zeroed (garbage never reaches arithmetic).\"\"\"\n    t = a[:, :, j0:j1]\n    if keep is not None:\n        t = np.where(keep[:, None, :, None], t, a.dtype.type(0))\n    return t.astype(np.float64, copy=False)\n\n\ndef tiled_attention(q, k, v, block_q, block_k, causal=False, key_padding_mask=None, scale=None):\n    block_q = _block_size(block_q, \"block_q\")\n    block_k = _block_size(block_k, \"block_k\")\n    _validate(q, k, v, key_padding_mask)\n    q, k, v = np.asarray(q), np.asarray(k), np.asarray(v)\n    mask = None if key_padding_mask is None else np.asarray(key_padding_mask)\n\n    B, H, Nq, D = q.shape\n    Nk, Dv = v.shape[2:]\n    if scale is None:\n        scale = 1.0 / math.sqrt(D) if D else 1.0\n    scale = float(scale)\n    offset = Nk - Nq\n\n    out = np.zeros((B, H, Nq, Dv), dtype=q.dtype)\n    if out.size == 0 or Nk == 0:\n        return out\n\n    # Some BLAS builds leave spurious FP flags behind matmul, and scores of causally hidden pairs (which are\n    # discarded) may legitimately overflow, so flags are not trusted here. Every kept quantity is finite.\n    with np.errstate(all=\"ignore\"):\n        # Unnormalised sums of v near the float64 limit could overflow although the average does not:\n        # shrink such columns by an exact power of two.\n        vmax = np.zeros((B, H, 1, Dv))\n        for j0 in range(0, Nk, block_k):\n            j1 = min(j0 + block_k, Nk)\n            vt = _key_tile(v, j0, j1, None if mask is None else mask[:, j0:j1])\n            hi = np.maximum(vt.max(axis=2, keepdims=True), -vt.min(axis=2, keepdims=True))\n            np.maximum(vmax, hi, out=vmax)\n            del vt\n        shrink = np.where(vmax > 1e280, 2.0 ** -64, 1.0) if np.any(vmax > 1e280) else None\n\n        for i0 in range(0, Nq, block_q):\n            i1 = min(i0 + block_q, Nq)\n            n = i1 - i0\n            qt = q[:, :, i0:i1].astype(np.float64, copy=False)\n            num = np.zeros((B, H, n, Dv))\n            den = np.zeros((B, H, n))\n            m = np.zeros((B, H, n))                # running row maximum, meaningful where seen\n            seen = np.zeros((B, H, n), dtype=bool)\n\n            for j0 in range(0, Nk, block_k):\n                if causal and j0 > i1 - 1 + offset:\n                    break\n                j1 = min(j0 + block_k, Nk)\n                keep = None\n                if mask is not None:\n                    keep = mask[:, j0:j1]\n                    if not keep.any():\n                        continue\n                    if keep.all():\n                        keep = None\n\n                kt = _key_tile(k, j0, j1, keep)\n                if scale == 0.0:\n                    s = np.zeros((B, H, n, j1 - j0))\n                else:\n                    s = np.matmul(qt, kt.swapaxes(-1, -2))\n                    s *= scale\n                del kt\n                if keep is not None:\n                    np.copyto(s, -np.inf, where=~keep[:, None, None, :])\n                if causal and j1 - 1 > i0 + offset:\n                    hidden = np.arange(j0, j1) > np.arange(i0, i1)[:, None] + offset\n                    np.copyto(s, -np.inf, where=hidden)\n\n                tm = s.max(axis=-1)\n                has = tm > -np.inf\n                new_m = np.where(has & ~(seen & (m >= tm)), tm, m)\n\n                # Move the running sums to the new maximum.\n                r = np.exp(np.where(seen, m - new_m, 0.0))\n                den *= r\n                num *= r[..., None]\n\n                s -= new_m[..., None]\n                np.exp(s, out=s)                   # hidden keys: exp(-inf) == 0\n                den += s.sum(axis=-1)\n                vt = _key_tile(v, j0, j1, keep)\n                if shrink is not None:\n                    vt = vt * shrink\n                num += np.matmul(s, vt)\n                del s, vt\n                m = new_m\n                seen |= has\n\n            num /= np.where(seen, den, 1.0)[..., None]\n            if shrink is not None:\n                lim = vmax * shrink\n                np.clip(num, -lim, lim, out=num)\n                num /= shrink\n            np.copyto(num, 0.0, where=~seen[..., None])\n            out[:, :, i0:i1] = num\n    return out\n"
+}

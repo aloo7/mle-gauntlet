@@ -1,0 +1,39 @@
+{
+ "task": "knl_fp8_cast",
+ "agent": "claude",
+ "model": "claude-opus-5-5",
+ "effort": "high",
+ "attempt": 2,
+ "wall_seconds": 70.8,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "a7c3971568ccfaa4",
+ "starter_sha": "1bad8c7e0317329e",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.20892,
+ "turns": 3,
+ "tokens": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 9861,
+  "cache_read_input_tokens": 18940,
+  "output_tokens": 6311
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 12,
+  "grader_sha": "cc36a01261d829e0"
+ },
+ "solution": "\"\"\"Bit exact float32 <-> FP8 E4M3 (e4m3fn) and bfloat16 casts, NumPy only.\n\nEverything at call time is integer arithmetic or table lookup, so results do not depend on\nfloating point state (flush-to-zero, NaN quieting).\n\nFP8 encoding: the float32 pattern is truncated to its top 16 bits with the discarded bits OR-ed into\nthe lowest kept bit (round to odd). E4M3 values and the midpoints between them need at most 4 mantissa\nbits, and 7 are kept, so rounding the 16-bit value gives the same result as rounding the float32.\nThat final rounding is a 65536-entry table.\n\"\"\"\n\nimport numpy as np\n\n\ndef _build_encode_table(saturate):\n    idx = np.arange(65536, dtype=np.int64)\n    exp = (idx >> 7) & 0xFF\n    man = idx & 0x7F\n    sign = (idx >> 8) & 0x80\n    sig = np.where(exp == 0, man, man + 128).astype(np.float64)\n    mag = np.ldexp(sig, (np.maximum(exp, 1) - 134).astype(np.int32))  # exact in float64\n    sub = np.rint(mag * 512.0).clip(0, 8).astype(np.int64)  # rint: ties to even\n    # A mantissa carry (rint -> 16) moves into the exponent field by itself.\n    nrm = np.rint(sig / 16.0).astype(np.int64) - 8 + ((exp - 120) << 3)\n    code = np.where(mag < 2.0**-6, sub, nrm) | sign\n    code = np.where(mag > 464.0, (sign | 0x7E) if saturate else 0x7F, code)  # includes inf\n    code = np.where((exp == 255) & (man != 0), 0x7F, code)\n    return code.astype(np.uint8)\n\n\ndef _build_decode_table():\n    c = np.arange(256, dtype=np.int64)\n    exp = (c >> 3) & 15\n    man = c & 7\n    sig = np.where(exp == 0, man, man + 8).astype(np.float64)\n    mag = np.ldexp(sig, (np.maximum(exp, 1) - 10).astype(np.int32))\n    mag[(c & 0x7F) == 0x7F] = np.nan\n    return np.where(c >> 7, -mag, mag).astype(np.float32)\n\n\n_ENCODE = _build_encode_table(False)\n_ENCODE_SAT = _build_encode_table(True)\n_DECODE = _build_decode_table()\n\n\ndef _flat(a, scalar_type, name):\n    \"\"\"Type check; return a fresh native-endian aligned contiguous 1-d copy, and the shape.\"\"\"\n    if not isinstance(a, np.ndarray) or a.dtype.type is not scalar_type:\n        got = a.dtype if isinstance(a, np.ndarray) else type(a).__name__\n        raise TypeError(f\"{name} must be an np.ndarray of dtype {scalar_type.__name__}, got {got}\")\n    base = np.asarray(a)\n    return np.array(base, dtype=scalar_type, order=\"C\", copy=True).reshape(-1), base.shape\n\n\ndef _lookup(table, idx, shape):\n    return np.take(table, idx, mode=\"clip\").reshape(shape)  # indices are always in range\n\n\ndef float32_to_fp8_e4m3(x: np.ndarray, saturate: bool = False) -> np.ndarray:\n    \"\"\"float32 -> E4M3 codes (uint8), nearest, ties to even.\"\"\"\n    if not isinstance(saturate, (bool, np.bool_)):\n        raise TypeError(f\"saturate must be a bool, got {type(saturate).__name__}\")\n    flat, shape = _flat(x, np.float32, \"x\")\n    u = flat.view(np.uint32)\n    idx = (u >> 16) | ((u & 0xFFFF) != 0)\n    return _lookup(_ENCODE_SAT if saturate else _ENCODE, idx, shape)\n\n\ndef fp8_e4m3_to_float32(codes: np.ndarray) -> np.ndarray:\n    \"\"\"E4M3 codes (uint8) -> float32, exact.\"\"\"\n    flat, shape = _flat(codes, np.uint8, \"codes\")\n    return _lookup(_DECODE, flat, shape)\n\n\ndef float32_to_bfloat16_bits(x: np.ndarray) -> np.ndarray:\n    \"\"\"float32 -> bfloat16 bit patterns (uint16), nearest, ties to even.\"\"\"\n    flat, shape = _flat(x, np.float32, \"x\")\n    u = flat.view(np.uint32)\n    out = ((u + 0x7FFF + ((u >> 16) & 1)) >> 16).astype(np.uint16)  # a NaN may wrap; replaced below\n    out[(u & 0x7FFFFFFF) > 0x7F800000] = 0x7FC0\n    return out.reshape(shape)\n\n\ndef bfloat16_bits_to_float32(bits: np.ndarray) -> np.ndarray:\n    \"\"\"bfloat16 bit patterns (uint16) -> float32, exact.\"\"\"\n    flat, shape = _flat(bits, np.uint16, \"bits\")\n    return (flat.astype(np.uint32) << 16).view(np.float32).reshape(shape)\n"
+}

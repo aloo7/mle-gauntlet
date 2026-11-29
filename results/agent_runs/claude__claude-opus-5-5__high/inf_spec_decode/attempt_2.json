@@ -1,0 +1,39 @@
+{
+ "task": "inf_spec_decode",
+ "agent": "claude",
+ "model": "claude-opus-5-5",
+ "effort": "high",
+ "attempt": 2,
+ "wall_seconds": 57.1,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "57de23fe49141763",
+ "starter_sha": "ffbf788592cb0697",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.178733,
+ "turns": 4,
+ "tokens": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 9071,
+  "cache_read_input_tokens": 31465,
+  "output_tokens": 4992
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 14,
+  "grader_sha": "d13252e34e649b26"
+ },
+ "solution": "\"\"\"One speculative decoding step that samples exactly the target distribution.\"\"\"\n\nimport numpy as np\n\n\ndef _draw(w, t):\n    \"\"\"Smallest i with cumsum(w)[i] > t, else the largest i with w[i] > 0.\"\"\"\n    c = np.cumsum(w)\n    i = int(np.searchsorted(c, t, side=\"right\"))\n    if i >= len(c):  # rounding left c[-1] <= t\n        i = int(np.flatnonzero(w > 0)[-1])\n    return i\n\n\ndef speculative_step(target_fn, draft_fn, prefix, gamma, rng, stop_token=None):\n    if gamma < 0:\n        raise ValueError(\"gamma must be >= 0\")\n    base = [int(t) for t in prefix]\n\n    # 1. Draft. Rows are copied: draft_fn may reuse its output buffer. Every\n    # context is a fresh list: the callee may keep or modify it.\n    drafts, qs = [], []\n    for _ in range(gamma):\n        q = np.array(draft_fn(base + drafts), dtype=np.float64)\n        qs.append(q)\n        drafts.append(_draw(q, rng.random()))\n\n    # 2. Score, always, in one batch.\n    ps = np.asarray(\n        target_fn([base + drafts[:i] for i in range(gamma + 1)]), dtype=np.float64\n    )\n\n    # 3. Verify.\n    out = []\n    for i, x in enumerate(drafts):\n        p, q = ps[i], qs[i]\n        u = rng.random()\n        # p >= q implies u * q < p for every u < 1; stating it keeps that true\n        # when u * q rounds up to a subnormal q. (A drafted token has q > 0.)\n        if u * q[x] < p[x] or p[x] >= q[x]:\n            out.append(x)\n            if stop_token is not None and x == stop_token:\n                return out\n            continue\n        r = np.maximum(p - q, 0.0)\n        s = float(np.cumsum(r)[-1])\n        u = rng.random()\n        out.append(_draw(r, u * s) if s > 0 else _draw(p, u))\n        return out\n\n    # 4. Bonus.\n    out.append(_draw(ps[gamma], rng.random()))\n    return out\n"
+}

@@ -201,8 +201,11 @@ def gpu_available() -> bool:
     return bool(torch.cuda.is_available())
 
 
-def validate_task(task: Task) -> TaskReport:
-    """Grade reference, starter, mutants and alternates, and list everything that is wrong."""
+def validate_task(task: Task, starter: Graded | None = None) -> TaskReport:
+    """Grade reference, starter, mutants and alternates, and list everything that is wrong.
+
+    A `starter` that was graded already is not graded again.
+    """
     import time
 
     rep = TaskReport(task)
@@ -211,13 +214,16 @@ def validate_task(task: Task) -> TaskReport:
         return rep
     t0 = time.perf_counter()
     paths = [task.reference, task.starter, *task.mutants, *task.alternates]
-    run = run_grader(task.grader, paths)
+    run = run_grader(task.grader, [p for p in paths if not (starter and p == task.starter)])
     rep.seconds = time.perf_counter() - t0
     rep.infos = run.infos
+    graded = list(run.graded)
+    if starter:
+        graded.insert(1, starter)
     n_mut = len(task.mutants)
-    rep.reference, rep.starter = run.graded[0], run.graded[1]
-    rep.mutants = list(run.graded[2 : 2 + n_mut])
-    rep.alternates = list(run.graded[2 + n_mut :])
+    rep.reference, rep.starter = graded[0], graded[1]
+    rep.mutants = graded[2 : 2 + n_mut]
+    rep.alternates = graded[2 + n_mut :]
     _find_problems(rep)
     return rep
 
@@ -264,12 +270,21 @@ def _find_problems(rep: TaskReport) -> None:
 
 
 def validate_all(tasks: list[Task], jobs: int | None = None) -> list[TaskReport]:
-    """Validate tasks in parallel, then performance tasks alone so timing is not shared."""
-    n = jobs or max(1, min(4, (os.cpu_count() or 2) - 1))
-    shared = [t for t in tasks if "throughput" not in t.id]
+    """Validate tasks in parallel, then performance tasks alone so timing is not shared.
+
+    The starter of a performance task must fail whatever the load is, and it is slow, so it is
+    graded with the others. Everything that has to meet a speed limit runs alone.
+    """
+    n = jobs or max(1, min(5, (os.cpu_count() or 2) - 2))
     alone = [t for t in tasks if "throughput" in t.id]
+    # Longest first, so that no slow task starts last: PyTorch graders, then by mutant count.
+    shared = sorted(
+        (t for t in tasks if "throughput" not in t.id),
+        key=lambda t: ("import torch" not in t.grader.read_text("utf-8"), -len(t.mutants)),
+    )
     with ThreadPoolExecutor(max_workers=n) as ex:
+        starters = {t.id: ex.submit(run_grader, t.grader, [t.starter]) for t in alone}
         reports = {r.task.id: r for r in ex.map(validate_task, shared)}
     for t in alone:
-        reports[t.id] = validate_task(t)
+        reports[t.id] = validate_task(t, starters[t.id].result().graded[0])
     return [reports[t.id] for t in tasks]

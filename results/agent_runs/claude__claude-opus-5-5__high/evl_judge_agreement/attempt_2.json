@@ -1,0 +1,39 @@
+{
+ "task": "evl_judge_agreement",
+ "agent": "claude",
+ "model": "claude-opus-5-5",
+ "effort": "high",
+ "attempt": 2,
+ "wall_seconds": 84.0,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "a1f18b10b1f7123d",
+ "starter_sha": "4e85ebb99d618d59",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.23823899999999998,
+ "turns": 5,
+ "tokens": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 10560,
+  "cache_read_input_tokens": 43695,
+  "output_tokens": 7249
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 10,
+  "grader_sha": "8f3329cc7d3b9e03"
+ },
+ "solution": "\"\"\"Ordinal agreement (Cohen's kappa) and paired position-bias analysis.\"\"\"\n\nimport math\nfrom collections.abc import Sequence\nfrom operator import index\n\n_Z = 1.959963984540054\n\n\ndef _as_ints(values):\n    try:\n        return [index(v) for v in values]\n    except TypeError as exc:\n        raise ValueError(\"inputs must be sequences of integers\") from exc\n\n\ndef _paired(x, y):\n    x, y = _as_ints(x), _as_ints(y)\n    if len(x) != len(y):\n        raise ValueError(\"inputs must have the same length\")\n    if not x:\n        raise ValueError(\"inputs must not be empty\")\n    return x, y\n\n\ndef cohen_kappa(a: Sequence[int], b: Sequence[int], levels: int, *,\n                weighted: bool = False) -> float:\n    \"\"\"Cohen's kappa, optionally with squared-distance ordinal costs.\"\"\"\n    a, b = _paired(a, b)\n    (levels,) = _as_ints((levels,))\n    if levels <= 0:\n        raise ValueError(\"levels must be positive\")\n    if min(min(a), min(b)) < 0 or max(max(a), max(b)) >= levels:\n        raise ValueError(\"labels must lie in [0, levels)\")\n\n    # Exact integers: both disagreements are scaled by n**2.\n    n = len(a)\n    if weighted:\n        observed = n * sum((x - y) ** 2 for x, y in zip(a, b))\n        expected = (n * (sum(x * x for x in a) + sum(y * y for y in b))\n                    - 2 * sum(a) * sum(b))\n    else:\n        count_a, count_b = {}, {}\n        for x in a:\n            count_a[x] = count_a.get(x, 0) + 1\n        for y in b:\n            count_b[y] = count_b.get(y, 0) + 1\n        observed = n * sum(x != y for x, y in zip(a, b))\n        expected = n * n - sum(c * count_b.get(x, 0) for x, c in count_a.items())\n    if expected == 0:\n        return 1.0\n    return (expected - observed) / expected\n\n\ndef _split(n, lo, hi):\n    \"\"\"Binary splitting over j in [lo, hi) of the ratios (n-j+1)/j.\n\n    Returns (P, Q, T): P/Q is the product of the ratios and T/Q the sum of\n    the partial products.\n    \"\"\"\n    if hi - lo == 1:\n        p = n - lo + 1\n        return p, lo, p\n    mid = (lo + hi) // 2\n    p1, q1, t1 = _split(n, lo, mid)\n    p2, q2, t2 = _split(n, mid, hi)\n    return p1 * p2, q1 * q2, t1 * q2 + p1 * t2\n\n\ndef _sign_test(f, s):\n    \"\"\"Exact two-sided fair-coin binomial p-value, correctly rounded.\"\"\"\n    n, k = f + s, min(f, s)\n    if n - 2 * k <= 1:  # the lower tail holds at least half of the mass\n        return 1.0\n    if n > 2000:\n        # Truncated arithmetic with a rigorous bound: the true sum lies in\n        # [total, total + slack] * 2**(shift - 256). Accept the result only\n        # if both ends round alike; otherwise fall through to the exact sum.\n        term = total = 1 << 256\n        shift = 0\n        for j in range(1, k + 1):\n            term = term * (n - j + 1) // j\n            total += term\n            if total >> 384:\n                # Ratios are >= 1, so total <= (k+1)*term: term stays large.\n                term >>= 64\n                total >>= 64\n                shift += 64\n        slack = (total * 8 * n >> 250) + 1\n        den = 1 << (n - 1 + 256 - shift)\n        low, high = total / den, (total + slack) / den\n        if low == high:\n            return low\n    num, den = 1, 1  # num/den = sum(C(n, i), i=0..k)\n    if k:\n        _, den, t = _split(n, 1, k + 1)\n        num = den + t\n    # int / int is correctly rounded, including subnormals and underflow.\n    return num / (den << (n - 1))\n\n\ndef swap_test(ab: Sequence[int], ba: Sequence[int]) -> tuple[\n    tuple[int, int, int, int, int, int], float, float, float, float\n]:\n    \"\"\"Return (counts, a_win_rate, low, high, p) for order-swapped verdicts.\"\"\"\n    ab, ba = _paired(ab, ba)\n    if any(v not in (-1, 0, 1) for v in ab) or any(v not in (-1, 0, 1) for v in ba):\n        raise ValueError(\"verdicts must be -1, 0 or 1\")\n\n    a_both = b_both = tie_both = one_tie = first = second = 0\n    quarters = 0  # total A credit, in quarters of an example\n    for x, y in zip(ab, ba):\n        quarters += x - y + 2\n        if x == 0 and y == 0:\n            tie_both += 1\n        elif x == 0 or y == 0:\n            one_tie += 1\n        elif x == y:\n            if x == 1:\n                first += 1\n            else:\n                second += 1\n        elif x == 1:\n            a_both += 1\n        else:\n            b_both += 1\n\n    n = len(ab)\n    w = quarters / (4 * n)\n    z2 = _Z * _Z\n    scale = 1 + z2 / n\n    center = (w + z2 / (2 * n)) / scale\n    radius = _Z * math.sqrt((w * (1 - w) + z2 / (4 * n)) / n) / scale\n    counts = (a_both, b_both, tie_both, one_tie, first, second)\n    return counts, w, center - radius, center + radius, _sign_test(first, second)\n"
+}

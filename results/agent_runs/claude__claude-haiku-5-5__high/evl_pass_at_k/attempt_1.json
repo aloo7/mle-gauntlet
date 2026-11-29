@@ -1,0 +1,39 @@
+{
+ "task": "evl_pass_at_k",
+ "agent": "claude",
+ "model": "claude-haiku-5-5",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 91.9,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "ed4391b36dd5d1d8",
+ "starter_sha": "353c9f77b024d5dc",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.012484450000000001,
+ "turns": 6,
+ "tokens": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 20046,
+  "cache_read_input_tokens": 73205,
+  "output_tokens": 15484
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 10,
+  "grader_sha": "6c48974dcba5c0a5"
+ },
+ "solution": "\"\"\"Unbiased pass@k estimator, mean aggregation and paired bootstrap inference.\"\"\"\n\nimport math\nimport numbers\nfrom typing import Sequence\n\nimport numpy as np\n\n_MAX_N = 1_000_000\n\n\nclass _InvalidInput(ValueError, TypeError):\n    \"\"\"Raised for invalid arguments (is both ValueError and TypeError).\"\"\"\n\n\ndef _as_int(x, name):\n    \"\"\"Return x as a Python int, rejecting bools, non-integers and non-numbers.\"\"\"\n    if isinstance(x, bool) or isinstance(x, np.bool_):\n        raise _InvalidInput(f\"{name} must be an integer, got bool\")\n    if isinstance(x, (int, np.integer)):\n        return int(x)\n    if isinstance(x, numbers.Integral):\n        return int(x)\n    raise _InvalidInput(f\"{name} must be an integer, got {type(x).__name__}\")\n\n\ndef _check_pair(pair, k=None):\n    \"\"\"Validate one (attempts, correct) pair and return (n, c).\"\"\"\n    try:\n        n_raw, c_raw = pair\n    except (TypeError, ValueError) as exc:\n        raise _InvalidInput(\"each pair must be (attempts, correct)\") from exc\n    n = _as_int(n_raw, \"n\")\n    c = _as_int(c_raw, \"c\")\n    if not 0 <= n <= _MAX_N:\n        raise ValueError(f\"n={n} outside [0, {_MAX_N}]\")\n    if not 0 <= c <= n:\n        raise ValueError(f\"c={c} outside [0, n={n}]\")\n    if k is not None and not 0 <= k <= n:\n        raise ValueError(f\"k={k} outside [0, n={n}]\")\n    return n, c\n\n\ndef _check_k(k):\n    if isinstance(k, bool) or isinstance(k, np.bool_):\n        raise _InvalidInput(\"k must be an integer, got bool\")\n    if not isinstance(k, (int, np.integer, numbers.Integral)):\n        raise _InvalidInput(f\"k must be an integer, got {type(k).__name__}\")\n    return int(k)\n\n\ndef _pass_at_k_checked(n, c, k):\n    if c == 0 or k == 0:\n        return 0.0\n    if k > n - c:\n        return 1.0\n    # P(no correct) = C(n-c, k) / C(n, k).\n    # Identity: C(n-c, k) / C(n, k) = prod_{j<c} (n-k-j) / (n-j)\n    #                              = prod_{j<k} (n-c-j) / (n-j)\n    # Use whichever form has fewer factors (t = min(c, k)) for accuracy and speed.\n    if c < k:\n        p0 = 1.0\n        for j in range(c):\n            p0 *= (n - k - j) / (n - j)\n    else:\n        p0 = 1.0\n        for j in range(k):\n            p0 *= (n - c - j) / (n - j)\n    result = 1.0 - p0\n    if result <= 0.0:\n        return 0.0\n    if result >= 1.0:\n        return 1.0\n    return result\n\n\ndef pass_at_k(n: int, c: int, k: int) -> float:\n    \"\"\"Probability that at least one of k attempts drawn from n (c correct) is correct.\"\"\"\n    n, c = _check_pair((n, c), None)\n    k = _check_k(k)\n    if not 0 <= k <= n:\n        raise ValueError(f\"k={k} outside [0, n={n}]\")\n    return _pass_at_k_checked(n, c, k)\n\n\ndef _scores(problems, k):\n    if isinstance(problems, (str, bytes)):\n        raise _InvalidInput(\"problems must be a sequence of (attempts, correct) pairs\")\n    items = list(problems)\n    if not items:\n        raise ValueError(\"problems must be non-empty\")\n    out = []\n    for pair in items:\n        n, c = _check_pair(pair, k)\n        out.append(_pass_at_k_checked(n, c, k))\n    return out\n\n\ndef mean_pass_at_k(problems: Sequence[tuple[int, int]], k: int) -> float:\n    \"\"\"Equal-weight mean of per-problem pass@k.\"\"\"\n    k = _check_k(k)\n    scores = _scores(problems, k)\n    return math.fsum(scores) / len(scores)\n\n\ndef _check_replicates(replicates):\n    r = _as_int(replicates, \"replicates\")\n    if r <= 0:\n        raise ValueError(\"replicates must be a positive integer\")\n    return r\n\n\ndef _check_confidence(confidence):\n    if isinstance(confidence, (bool, np.bool_)) or not isinstance(confidence, numbers.Real):\n        raise _InvalidInput(\"confidence must be a real number\")\n    conf = float(confidence)\n    if math.isnan(conf) or not 0.0 < conf < 1.0:\n        raise ValueError(\"confidence must lie in (0, 1)\")\n    return conf\n\n\ndef _check_seed(seed):\n    if isinstance(seed, (bool, np.bool_)):\n        raise _InvalidInput(\"seed must be a nonnegative integer or sequence of them\")\n    if isinstance(seed, (int, np.integer, numbers.Integral)):\n        s = int(seed)\n        if s < 0:\n            raise ValueError(\"seed must be nonnegative\")\n        return s\n    if isinstance(seed, (str, bytes)):\n        raise _InvalidInput(\"seed must be a nonnegative integer or sequence of them\")\n    try:\n        items = list(seed)\n    except TypeError as exc:\n        raise _InvalidInput(\"seed must be a nonnegative integer or sequence of them\") from exc\n    if not items:\n        raise ValueError(\"seed sequence must be non-empty\")\n    out = []\n    for s in items:\n        if isinstance(s, (bool, np.bool_)) or not isinstance(s, (int, np.integer, numbers.Integral)):\n            raise _InvalidInput(\"seed entries must be nonnegative integers\")\n        s = int(s)\n        if s < 0:\n            raise ValueError(\"seed entries must be nonnegative\")\n        out.append(s)\n    return out\n\n\ndef _quantile_linear(sorted_vals, q):\n    \"\"\"Linear interpolation at index (B-1)*q between adjacent sorted values.\"\"\"\n    B = len(sorted_vals)\n    pos = (B - 1) * q\n    lo = int(math.floor(pos))\n    hi = min(lo + 1, B - 1)\n    frac = pos - lo\n    lo_v = float(sorted_vals[lo])\n    hi_v = float(sorted_vals[hi])\n    return lo_v + (hi_v - lo_v) * frac\n\n\ndef paired_bootstrap(a: Sequence[tuple[int, int]], b: Sequence[tuple[int, int]],\n                     k: int, *, seed: int | Sequence[int], replicates: int = 2000,\n                     confidence: float = 0.95) -> tuple[float, float, float, float]:\n    \"\"\"Paired bootstrap of mean pass@k difference (A minus B).\n\n    Returns (observed difference, interval low, interval high, two-sided p-value).\n    \"\"\"\n    k = _check_k(k)\n    if isinstance(a, (str, bytes)) or isinstance(b, (str, bytes)):\n        raise _InvalidInput(\"problems must be sequences of (attempts, correct) pairs\")\n    a_items = list(a)\n    b_items = list(b)\n    if len(a_items) != len(b_items):\n        raise ValueError(\"paired sequences must have equal length\")\n    scores_a = _scores(a_items, k)\n    scores_b = _scores(b_items, k)\n    replicates = _check_replicates(replicates)\n    confidence = _check_confidence(confidence)\n    seed = _check_seed(seed)\n\n    m = len(scores_a)\n    diffs = np.asarray(scores_a, dtype=np.float64) - np.asarray(scores_b, dtype=np.float64)\n    d = math.fsum(scores_a) / m - math.fsum(scores_b) / m\n\n    rng = np.random.default_rng(seed)\n    idx = rng.integers(0, m, size=(replicates, m))\n    dstar = diffs[idx].mean(axis=1)\n\n    sorted_d = np.sort(dstar)\n    q = (1.0 - confidence) / 2.0\n    low = _quantile_linear(sorted_d, q)\n    high = _quantile_linear(sorted_d, 1.0 - q)\n\n    count = int(np.count_nonzero(np.abs(dstar - d) + 1e-12 >= abs(d)))\n    p = (1 + count) / (replicates + 1)\n\n    return float(d), float(low), float(high), float(p)\n"
+}

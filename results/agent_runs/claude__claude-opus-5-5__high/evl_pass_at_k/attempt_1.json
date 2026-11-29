@@ -1,0 +1,39 @@
+{
+ "task": "evl_pass_at_k",
+ "agent": "claude",
+ "model": "claude-opus-5-5",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 72.5,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "ed4391b36dd5d1d8",
+ "starter_sha": "353c9f77b024d5dc",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.19965999999999998,
+ "turns": 4,
+ "tokens": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 8693,
+  "cache_read_input_tokens": 30320,
+  "output_tokens": 6201
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 10,
+  "grader_sha": "6c48974dcba5c0a5"
+ },
+ "solution": "\"\"\"Unbiased pass@k and paired bootstrap inference.\"\"\"\n\nimport math\nimport operator\n\nimport numpy as np\n\n_MAX_N = 1_000_000\n\n\ndef _as_int(value, name):\n    try:\n        return operator.index(value)\n    except TypeError:\n        raise ValueError(f\"{name} must be an integer\") from None\n\n\ndef _validate(n, c, k):\n    n, c, k = _as_int(n, \"n\"), _as_int(c, \"c\"), _as_int(k, \"k\")\n    if not 0 <= n <= _MAX_N:\n        raise ValueError(f\"n must be in [0, {_MAX_N}]\")\n    if not 0 <= c <= n:\n        raise ValueError(\"c must be in [0, n]\")\n    if not 0 <= k <= n:\n        raise ValueError(\"k must be in [0, n]\")\n    return n, c, k\n\n\ndef pass_at_k(n, c, k):\n    \"\"\"Return 1 - C(n-c, k) / C(n, k).\"\"\"\n    n, c, k = _validate(n, c, k)\n    if c == 0 or k == 0:\n        return 0.0\n    if k > n - c:\n        return 1.0\n    # The failure probability is symmetric in (c, k): C(n-c,k)/C(n,k) equals\n    # C(n-k,c)/C(n,c), so only min(c, k) factors are needed.\n    small, large = min(c, k), max(c, k)\n    if small * large > 45 * n:  # failure <= exp(-c*k/n) < 2**-64\n        return 1.0\n    if small <= 64:  # exact integers, correctly rounded quotient\n        total = math.comb(n, small)\n        return (total - math.comb(n - large, small)) / total\n    denominators = np.arange(n, n - small, -1, dtype=np.float64)\n    return -math.expm1(math.fsum(np.log1p(-large / denominators).tolist()))\n\n\ndef _scores(problems, k):\n    if len(problems) == 0:\n        raise ValueError(\"problems must not be empty\")\n    return [pass_at_k(n, c, k) for n, c in problems]\n\n\ndef mean_pass_at_k(problems, k):\n    \"\"\"Return the equally weighted mean of the per-problem scores.\"\"\"\n    scores = _scores(problems, k)\n    return math.fsum(scores) / len(scores)\n\n\ndef _quantile(ordered, q):\n    position = (len(ordered) - 1) * q\n    left = min(int(position), len(ordered) - 1)\n    right = min(left + 1, len(ordered) - 1)\n    low, high = float(ordered[left]), float(ordered[right])\n    return low + (position - left) * (high - low)\n\n\ndef paired_bootstrap(a, b, k, *, seed, replicates=2000, confidence=0.95):\n    \"\"\"Return (difference, interval low, interval high, two-sided p-value).\"\"\"\n    replicates = _as_int(replicates, \"replicates\")\n    if replicates <= 0:\n        raise ValueError(\"replicates must be positive\")\n    if not 0 < confidence < 1:\n        raise ValueError(\"confidence must be in (0, 1)\")\n    if len(a) != len(b):\n        raise ValueError(\"a and b must have equal lengths\")\n    scores_a, scores_b = _scores(a, k), _scores(b, k)\n    m = len(scores_a)\n    d = math.fsum(scores_a) / m - math.fsum(scores_b) / m\n\n    differences = np.array(scores_a) - np.array(scores_b)\n    indices = np.random.default_rng(seed).integers(0, m, size=(replicates, m))\n    draws = np.sort(differences[indices].mean(axis=1))\n\n    q = (1 - float(confidence)) / 2\n    extreme = int(np.count_nonzero(np.abs(draws - d) + 1e-12 >= abs(d)))\n    return d, _quantile(draws, q), _quantile(draws, 1 - q), (1 + extreme) / (replicates + 1)\n"
+}

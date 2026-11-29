@@ -1,0 +1,39 @@
+{
+ "task": "inf_kv_cache",
+ "agent": "claude",
+ "model": "claude-opus-5-5",
+ "effort": "high",
+ "attempt": 3,
+ "wall_seconds": 75.6,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "9d8e02e83d0c8492",
+ "starter_sha": "63e731d0a21e4fc0",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.26742760000000004,
+ "turns": 3,
+ "tokens": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 12449,
+  "cache_read_input_tokens": 19658,
+  "output_tokens": 8194
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 14,
+  "grader_sha": "682b77b3cbf7f537"
+ },
+ "solution": "\"\"\"Multi-head self-attention with a KV cache: left padding, RoPE, sliding window, rollback.\"\"\"\n\nimport operator\n\nimport torch\n\n\nclass CachedAttention:\n    \"\"\"Cache layout: every row is right aligned, so column S-1 holds the newest token of each row and\n    row r owns its last `sizes[r]` columns. Column distance therefore equals position distance in\n    every row, and eviction / truncation are plain column slices.\n    \"\"\"\n\n    def __init__(self, wq, wk, wv, wo, n_heads, window=None, rollback=0, rope_base=10000.0):\n        for w in (wq, wk, wv, wo):\n            if w.dim() != 2 or w.shape[0] != w.shape[1] or w.shape != wq.shape:\n                raise ValueError(\"wq, wk, wv, wo must be square matrices of the same size\")\n        d = wq.shape[0]\n        if n_heads < 1 or d % n_heads != 0:\n            raise ValueError(\"D must be divisible by n_heads\")\n        if (d // n_heads) % 2 != 0:\n            raise ValueError(\"the head dimension must be even\")\n        if window is not None and window < 1:\n            raise ValueError(\"window must be None or >= 1\")\n        if rollback < 0:\n            raise ValueError(\"rollback must be >= 0\")\n        # Private copies: later changes to the caller's tensors cannot desynchronise the cache.\n        self.wq, self.wk, self.wv, self.wo = (\n            w.detach().to(torch.float64, copy=True) for w in (wq, wk, wv, wo)\n        )\n        self.d = d\n        self.h = int(n_heads)\n        self.dh = d // self.h\n        self.window = None if window is None else int(window)\n        self.rollback = int(rollback)\n        self.freq = torch.tensor(\n            [float(rope_base) ** (-2 * m / self.dh) for m in range(self.dh // 2)],\n            dtype=torch.float64,\n        )\n        self._k = self._v = None  # (B, H, S, dh), keys already rotated\n        self._len = self._size = None  # (B,) int64 each\n\n    # ---------------------------------------------------------------- helpers\n\n    def _split(self, t):\n        b, n, _ = t.shape\n        return t.reshape(b, n, self.h, self.dh).transpose(1, 2)\n\n    def _rope(self, t, pos):\n        \"\"\"t: (B, H, L, dh), pos: (B, L).\"\"\"\n        ang = pos.to(torch.float64)[:, None, :, None] * self.freq  # (B, 1, L, dh/2)\n        c, s = ang.cos(), ang.sin()\n        a, b = t[..., 0::2], t[..., 1::2]\n        return torch.stack([a * c - b * s, a * s + b * c], -1).flatten(-2)\n\n    def _project(self, x, pos, k_old, v_old, size_old):\n        \"\"\"Queries for x (B, L, D), the extended k and v, column distances (L, S+L), the causal and\n        window mask (L, S+L) and the mask of columns holding a real cached or new key (B, S+L).\"\"\"\n        n = x.shape[1]\n        q = self._rope(self._split(x @ self.wq), pos)\n        k = torch.cat([k_old, self._rope(self._split(x @ self.wk), pos)], 2)\n        v = torch.cat([v_old, self._split(x @ self.wv)], 2)\n        s_old = k_old.shape[2]\n        total = s_old + n\n        col = torch.arange(total)\n        dist = col[s_old:, None] - col[None, :]  # (L, S+L) = query position - key position\n        allowed = dist >= 0\n        if self.window is not None:\n            allowed = allowed & (dist < self.window)\n        return q, k, v, dist, allowed, (col[None, :] >= (s_old - size_old)[:, None])\n\n    def _output(self, q, k, v, mask):\n        b, _, n, _ = q.shape\n        s = (q @ k.transpose(-1, -2)) / self.dh**0.5\n        p = torch.softmax(s.masked_fill(~mask[:, None], float(\"-inf\")), -1)\n        return (p @ v).transpose(1, 2).reshape(b, n, self.d) @ self.wo\n\n    def _commit(self, k, v, length, size):\n        if self.window is not None:\n            size = size.clamp(max=self.window + self.rollback)\n        keep = int(size.max()) if size.numel() else 0\n        start = k.shape[2] - keep\n        if start > 0:\n            # clone so that evicted columns are really released\n            k, v = k[:, :, start:].clone(), v[:, :, start:].clone()\n        self._k, self._v, self._len, self._size = k, v, length, size\n\n    # -------------------------------------------------------------------- API\n\n    @torch.no_grad()\n    def prefill(self, x, pad_mask):\n        if x.dim() != 3 or x.shape[2] != self.d:\n            raise ValueError(\"x must have shape (B, T, D)\")\n        if pad_mask.dim() != 2 or pad_mask.shape != x.shape[:2]:\n            raise ValueError(\"pad_mask must have shape (B, T)\")\n        real = pad_mask.to(torch.bool)\n        if bool((real[:, :-1] & ~real[:, 1:]).any()):\n            raise ValueError(\"pad_mask must be left padded\")\n        b, t, _ = x.shape\n        length = real.sum(1)\n        x = x.detach().to(torch.float64).masked_fill(~real[..., None], 0.0)\n        pos = (torch.arange(t)[None, :] - (t - length)[:, None]).clamp(min=0)\n        empty = torch.zeros(b, self.h, 0, self.dh, dtype=torch.float64)\n        q, k, v, dist, allowed, _ = self._project(x, pos, empty, empty, torch.zeros_like(length))\n        # Padded queries attend to themselves only, which avoids an empty softmax.\n        mask = (allowed[None] & real[:, None, :]) | (dist == 0)[None]\n        out = self._output(q, k, v, mask).masked_fill(~real[..., None], 0.0)\n        self._commit(k, v, length, length.clone())\n        return out\n\n    @torch.no_grad()\n    def decode(self, x_chunk):\n        if self._k is None:\n            raise RuntimeError(\"decode called before prefill\")\n        b = self._k.shape[0]\n        if x_chunk.dim() != 3 or x_chunk.shape[0] != b or x_chunk.shape[2] != self.d:\n            raise ValueError(\"x_chunk must have shape (B, L, D) matching the cache\")\n        n = x_chunk.shape[1]\n        if n == 0:\n            return torch.zeros(b, 0, self.d, dtype=torch.float64)\n        x = x_chunk.detach().to(torch.float64)\n        pos = self._len[:, None] + torch.arange(n)[None, :]\n        q, k, v, _, allowed, valid = self._project(x, pos, self._k, self._v, self._size)\n        out = self._output(q, k, v, allowed[None] & valid[:, None, :])\n        self._commit(k, v, self._len + n, self._size + n)\n        return out\n\n    @torch.no_grad()\n    def truncate(self, n):\n        n = operator.index(n)\n        if n < 0:\n            raise ValueError(\"n must be >= 0\")\n        if n == 0:\n            return\n        if self._k is None:\n            raise RuntimeError(\"truncate called before prefill\")\n        length, size = self._len - n, self._size - n\n        if bool((length < 0).any()):\n            raise ValueError(\"a row has fewer than n tokens\")\n        if self.window is not None and bool((size < length.clamp(max=self.window)).any()):\n            raise ValueError(\"truncation would lose keys that later queries need\")\n        end = max(self._k.shape[2] - n, 0)\n        k, v = self._k[:, :, :end].clone(), self._v[:, :, :end].clone()\n        self._k, self._v, self._len, self._size = k, v, length, size\n\n    def lengths(self):\n        return [] if self._len is None else [int(a) for a in self._len]\n\n    def cache_sizes(self):\n        return [] if self._size is None else [int(a) for a in self._size]\n"
+}

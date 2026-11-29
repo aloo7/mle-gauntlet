@@ -1,0 +1,39 @@
+{
+ "task": "knl_online_softmax",
+ "agent": "claude",
+ "model": "claude-opus-5-5",
+ "effort": "high",
+ "attempt": 3,
+ "wall_seconds": 136.1,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "4fbfb05bc63113fb",
+ "starter_sha": "41d8875d41eaeb6c",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.4076648,
+ "turns": 3,
+ "tokens": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 16782,
+  "cache_read_input_tokens": 18624,
+  "output_tokens": 13483
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 13,
+  "grader_sha": "93f464236b94bed4"
+ },
+ "solution": "import math\nimport numbers\n\nimport numpy as np\n\n_BIG = 1e300  # beyond this, guard intermediates against float64 overflow\n_VSHIFT = 64\n\n\ndef _check_block(name, x):\n    if isinstance(x, (bool, np.bool_)) or not isinstance(x, numbers.Integral) or x < 1:\n        raise ValueError(f\"{name} must be an integer >= 1, got {x!r}\")\n    return int(x)\n\n\ndef _matmul(a, b):\n    # Some BLAS builds (Accelerate) set spurious FP flags. Real overflow of allowed entries is\n    # excluded by the callers; disallowed entries are discarded.\n    with np.errstate(all=\"ignore\"):\n        return np.matmul(a, b)\n\n\ndef _absmax(x):\n    return max(float(x.max()), -float(x.min())) if x.size else 0.0\n\n\ndef _scores(q, k, scale, allowed):\n    \"\"\"scale * q @ k^T for one tile; entries that are not allowed hold arbitrary values.\"\"\"\n    d = q.shape[-1]\n    if scale == 0.0 or d == 0:\n        return np.zeros(q.shape[:-1] + (k.shape[-2],))\n    kt = k.swapaxes(-1, -2)\n    if d * _absmax(q) * _absmax(k) < _BIG:\n        s = _matmul(q, kt)\n        np.multiply(s, scale, out=s, where=allowed)\n        return s\n    # Huge inputs (with a tiny scale): normalise rows by powers of two, reapply at the end.\n    eq = np.frexp(np.abs(q).max(axis=-1, keepdims=True))[1]\n    ek = np.frexp(np.abs(k).max(axis=-1, keepdims=True))[1]\n    s = _matmul(np.ldexp(q, -eq), np.ldexp(k, -ek).swapaxes(-1, -2))\n    ms, es = math.frexp(scale)\n    s *= ms\n    np.ldexp(s, eq + ek.swapaxes(-1, -2) + es, out=s, where=allowed)\n    return s\n\n\ndef tiled_attention(q, k, v, block_q, block_k, causal=False, key_padding_mask=None, scale=None):\n    for name, x in ((\"q\", q), (\"k\", k), (\"v\", v)):\n        if not isinstance(x, np.ndarray) or x.ndim != 4:\n            raise ValueError(f\"{name} must be a 4-D np.ndarray\")\n    block_q = _check_block(\"block_q\", block_q)\n    block_k = _check_block(\"block_k\", block_k)\n    if not (q.shape[:2] == k.shape[:2] == v.shape[:2]):\n        raise ValueError(\"q, k, v must agree in B and H\")\n    if q.shape[3] != k.shape[3]:\n        raise ValueError(\"q and k must agree in D\")\n    if k.shape[2] != v.shape[2]:\n        raise ValueError(\"k and v must agree in Nk\")\n    B, H, Nq, D = q.shape\n    Nk, Dv = v.shape[2:]\n    mask = key_padding_mask\n    if mask is not None:\n        if not isinstance(mask, np.ndarray) or mask.shape != (B, Nk) or mask.dtype != np.bool_:\n            raise ValueError(\"key_padding_mask must be a bool array of shape (B, Nk)\")\n        mask = np.asarray(mask)[:, None, None, :]\n    if q.dtype not in (np.float32, np.float64) or k.dtype != q.dtype or v.dtype != q.dtype:\n        raise TypeError(\"q, k, v must share one dtype, float32 or float64\")\n    q, k, v = np.asarray(q), np.asarray(k), np.asarray(v)\n    if scale is None:\n        scale = 1.0 / math.sqrt(D) if D else 0.0\n    scale = float(scale)\n\n    out = np.zeros((B, H, Nq, Dv), dtype=q.dtype)\n    if out.size == 0 or Nk == 0:\n        return out\n\n    # If sum_j w_j v_j could overflow, accumulate v * 2**-_VSHIFT instead.\n    vmask = True if mask is None else mask.swapaxes(-1, -2)\n    vmax = max(float(np.max(v, where=vmask, initial=0.0)), -float(np.min(v, where=vmask, initial=0.0)))\n    vshift = vmax * Nk >= _BIG\n    off = Nk - Nq\n\n    for qs in range(0, Nq, block_q):\n        qe = min(qs + block_q, Nq)\n        if causal and qe - 1 + off < 0:\n            continue\n        qb = q[:, :, qs:qe].astype(np.float64)\n        m = np.full((B, H, qe - qs, 1), -np.inf)  # running row max, -inf = no key seen yet\n        den = np.zeros((B, H, qe - qs, 1))\n        num = np.zeros((B, H, qe - qs, Dv))\n        row_last = np.arange(qs, qe)[:, None] + off\n\n        for ks in range(0, Nk, block_k):\n            if causal and ks > qe - 1 + off:\n                break\n            ke = min(ks + block_k, Nk)\n            kb, vb = k[:, :, ks:ke], v[:, :, ks:ke]\n            allowed = True\n            if mask is not None:\n                mb = mask[..., ks:ke]\n                if not mb.any():\n                    continue\n                allowed = mb\n                keep = mb.swapaxes(-1, -2)\n                # drop garbage before any arithmetic (or cast) touches it\n                kb, vb = np.where(keep, kb, 0.0), np.where(keep, vb, 0.0)\n            if causal and ke - 1 > qs + off:\n                allowed = (np.arange(ks, ke) <= row_last) & allowed\n            kb, vb = kb.astype(np.float64), vb.astype(np.float64)\n            if vshift:\n                vb = np.ldexp(vb, -_VSHIFT)\n\n            s = _scores(qb, kb, scale, allowed)\n            new = np.maximum(m, s.max(axis=-1, keepdims=True, where=allowed, initial=-np.inf))\n            seen = m > -np.inf\n            ref = np.where(new > -np.inf, new, 0.0)\n\n            # move running sums from the old maximum to the new one\n            shift = np.zeros_like(m)\n            np.subtract(m, ref, out=shift, where=seen)\n            np.exp(shift, out=shift)\n            den *= shift\n            num *= shift\n            m = new\n\n            np.subtract(s, ref, out=s, where=allowed)\n            np.exp(s, out=s, where=allowed)\n            if allowed is not True:\n                np.copyto(s, 0.0, where=~allowed)\n            den += s.sum(axis=-1, keepdims=True)\n            num += _matmul(s, vb)\n\n        np.divide(num, den, out=num, where=den > 0.0)\n        if vshift:\n            lim = math.ldexp(vmax, -_VSHIFT)\n            np.clip(num, -lim, lim, out=num)\n            np.ldexp(num, _VSHIFT, out=num)\n        out[:, :, qs:qe] = num\n    return out\n"
+}

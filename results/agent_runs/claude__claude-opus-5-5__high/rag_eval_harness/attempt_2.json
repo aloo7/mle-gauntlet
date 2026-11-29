@@ -1,0 +1,39 @@
+{
+ "task": "rag_eval_harness",
+ "agent": "claude",
+ "model": "claude-opus-5-5",
+ "effort": "high",
+ "attempt": 2,
+ "wall_seconds": 41.9,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "b88ace1ef160901b",
+ "starter_sha": "50da8a941323e161",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.15919119999999998,
+ "turns": 3,
+ "tokens": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 7784,
+  "cache_read_input_tokens": 18076,
+  "output_tokens": 4664
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 10,
+  "grader_sha": "f07e025decb808d0"
+ },
+ "solution": "\"\"\"Attribute retrieval and answer failures in a RAG evaluation.\"\"\"\n\nfrom collections import Counter\nfrom itertools import groupby\nfrom math import fsum\nfrom unicodedata import normalize\n\nSpan = tuple[str, int, int]\n\n_ARTICLES = frozenset((\"a\", \"an\", \"the\"))\n_SCORES = (\"recall\", \"precision\", \"em\", \"f1\")\n\n\ndef _union(documents, spans):\n    \"\"\"Validate spans and return {doc: sorted disjoint non-empty intervals}.\"\"\"\n    by_doc = {}\n    for span in spans:\n        if not isinstance(span, tuple) or len(span) != 3:\n            raise ValueError(f\"invalid span: {span!r}\")\n        doc, start, stop = span\n        if not isinstance(doc, str) or doc not in documents:\n            raise ValueError(f\"unknown document: {doc!r}\")\n        # Exact type check: bool is an int subclass but not a plain integer.\n        if type(start) is not int or type(stop) is not int:\n            raise ValueError(f\"offsets must be plain integers: {span!r}\")\n        if not 0 <= start <= stop <= len(documents[doc]):\n            raise ValueError(f\"offsets out of range: {span!r}\")\n        if start < stop:\n            by_doc.setdefault(doc, []).append((start, stop))\n    merged = {}\n    for doc, intervals in by_doc.items():\n        intervals.sort()\n        out = merged[doc] = []\n        for start, stop in intervals:\n            if out and start <= out[-1][1]:\n                out[-1][1] = max(out[-1][1], stop)\n            else:\n                out.append([start, stop])\n    return merged\n\n\ndef _size(union):\n    return sum(stop - start for spans in union.values() for start, stop in spans)\n\n\ndef _shared(left, right):\n    total = 0\n    for doc, xs in left.items():\n        ys = right.get(doc, [])\n        i = j = 0\n        while i < len(xs) and j < len(ys):\n            total += max(0, min(xs[i][1], ys[j][1]) - max(xs[i][0], ys[j][0]))\n            if xs[i][1] <= ys[j][1]:\n                i += 1\n            else:\n                j += 1\n    return total\n\n\ndef _ratio(numerator, denominator):\n    return numerator / denominator if denominator else 1.0\n\n\ndef _tokens(text):\n    text = normalize(\"NFKC\", text).casefold()\n    runs = (\"\".join(run) for alnum, run in groupby(text, str.isalnum) if alnum)\n    return [token for token in runs if token not in _ARTICLES]\n\n\ndef _score(text, references):\n    \"\"\"Return (em, f1); references are (tokens, token counts) pairs.\"\"\"\n    tokens = _tokens(text)\n    counts = Counter(tokens)\n    em, f1 = 0.0, 0.0\n    for ref, ref_counts in references:\n        if tokens == ref:\n            em = 1.0\n        overlap = sum((counts & ref_counts).values())\n        f1 = max(f1, _ratio(2 * overlap, len(tokens) + len(ref)))\n    return em, f1\n\n\ndef _label(sufficient, correct):\n    if sufficient:\n        return \"both_fine\" if correct else \"generation_miss\"\n    return \"right_without_evidence\" if correct else \"retrieval_miss\"\n\n\ndef _mean(values):\n    return fsum(values) / len(values) if values else 0.0\n\n\ndef _sign_test(wins, losses):\n    d, low = wins + losses, min(wins, losses)\n    if 2 * low >= d - 1:  # The lower tail holds at least half the mass.\n        return 1.0\n    total, term = 0, 1\n    for k in range(low + 1):\n        total += term\n        term = term * (d - k) // (k + 1)\n    return min(1.0, 2 * total / 2**d)\n\n\ndef _ablation(pairs):\n    wins = sum(arm[0] > base[0] for arm, base in pairs)\n    losses = sum(arm[0] < base[0] for arm, base in pairs)\n    return {\n        \"n\": len(pairs),\n        \"delta_em\": _mean([arm[0] - base[0] for arm, base in pairs]),\n        \"delta_f1\": _mean([arm[1] - base[1] for arm, base in pairs]),\n        \"wins\": wins,\n        \"losses\": losses,\n        \"p_value\": _sign_test(wins, losses),\n    }\n\n\ndef evaluate(documents: dict[str, str], cases: list[dict]) -> dict:\n    rows = []\n    pairs = {\"oracle\": [], \"closed_book\": []}\n    for case in cases:\n        gold = _union(documents, case[\"gold\"])\n        retrieved = _union(documents, case[\"retrieved\"])\n        shared, gold_size = _shared(gold, retrieved), _size(gold)\n\n        references = [(t, Counter(t)) for t in map(_tokens, case[\"answers\"])]\n        base = _score(case[\"prediction\"], references)\n        for arm, scored in pairs.items():\n            if case[arm] is not None:\n                scored.append((_score(case[arm], references), base))\n\n        rows.append(\n            {\n                \"recall\": _ratio(shared, gold_size),\n                \"precision\": _ratio(shared, _size(retrieved)),\n                \"em\": base[0],\n                \"f1\": base[1],\n                \"label\": _label(shared == gold_size, base[0] == 1.0),\n            }\n        )\n    return {\n        \"rows\": rows,\n        \"means\": {key: _mean([row[key] for row in rows]) for key in _SCORES},\n        \"ablations\": {arm: _ablation(scored) for arm, scored in pairs.items()},\n    }\n"
+}

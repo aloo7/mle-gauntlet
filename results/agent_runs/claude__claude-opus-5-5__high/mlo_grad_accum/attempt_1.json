@@ -1,0 +1,39 @@
+{
+ "task": "mlo_grad_accum",
+ "agent": "claude",
+ "model": "claude-opus-5-5",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 119.8,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "4957865ea5a12563",
+ "starter_sha": "c847fd3426d444ed",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.2957214,
+ "turns": 3,
+ "tokens": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 12697,
+  "cache_read_input_tokens": 18507,
+  "output_tokens": 9521
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 15,
+  "grader_sha": "83430399962ac8b2"
+ },
+ "solution": "import math\n\nimport torch\nimport torch.nn.functional as F\n\n\ndef _values(g):\n    return g.coalesce().values() if g.is_sparse else g\n\n\ndef train_step(model, batches, optimizer, max_norm=None, *, ignore_index=-100, l2=0.0) -> tuple[float, float]:\n    \"\"\"One optimizer step on J = CE_sum / N + l2 * sum(p ** 2) over uneven micro-batches.\"\"\"\n    if max_norm is not None and not max_norm > 0:  # also catches NaN\n        raise ValueError(f\"max_norm must be positive, got {max_norm}\")\n    if not l2 >= 0:\n        raise ValueError(f\"l2 must be non-negative, got {l2}\")\n    l2 = float(l2)\n\n    model.train()\n    params = list(model.parameters())\n    optimizer.zero_grad(set_to_none=True)\n    for p in params:  # also those the optimizer does not own\n        p.grad = None\n\n    # Sums are kept in float64 and in our own buffers: .grad tensors written by\n    # autograd may share storage, and N is only known once the stream ends.\n    ce_sum, n_total = 0.0, 0\n    sums = [None] * len(params)\n    for x, y in batches:\n        keep = y != ignore_index\n        n = int(keep.sum())\n        if n == 0:\n            continue  # contributes exactly zero\n        n_total += n\n        with torch.enable_grad():\n            ce = F.cross_entropy(model(x)[keep], y[keep], ignore_index=-100, reduction=\"none\")\n            ce_sum += float(ce.detach().double().sum())\n            if ce.requires_grad:\n                ce.sum().backward()\n        del ce  # no graph survives into the next micro-batch\n        for i, p in enumerate(params):\n            if p.grad is not None:\n                g = p.grad.detach()\n                p.grad = None\n                sums[i] = g.to(torch.float64, copy=True) if sums[i] is None else sums[i] + g.double()\n\n    loss = ce_sum / n_total if n_total else 0.0\n    grads = [None if s is None else s / n_total for s in sums]\n    del sums\n    if l2 > 0:\n        sq = 0.0\n        for i, p in enumerate(params):\n            if not p.requires_grad:\n                continue\n            w = p.detach().double()\n            sq += float((w * w).sum())\n            reg = 2.0 * l2 * w\n            grads[i] = reg if grads[i] is None else reg + grads[i]\n        loss += l2 * sq\n\n    grad_norm = math.sqrt(sum(float(_values(g).square().sum()) for g in grads if g is not None))\n    if max_norm is not None:\n        coef = float(max_norm) / (grad_norm + 1e-6)\n        if coef < 1:\n            grads = [None if g is None else g * coef for g in grads]\n\n    saved = []\n    for p, g in zip(params, grads):\n        p.grad = None if g is None else g.to(p.dtype)\n        saved.append(None if g is None else p.grad.clone())\n    del grads\n\n    optimizer.step()\n\n    # An optimizer may scribble on or clear .grad; leave what it consumed.\n    for p, g in zip(params, saved):\n        if g is None:\n            p.grad = None\n        elif p.grad is None or not torch.equal(_values(p.grad), _values(g)):\n            p.grad = g\n    return float(loss), float(grad_norm)\n"
+}

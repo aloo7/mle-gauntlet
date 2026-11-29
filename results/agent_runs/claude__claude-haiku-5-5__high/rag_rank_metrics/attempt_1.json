@@ -1,0 +1,39 @@
+{
+ "task": "rag_rank_metrics",
+ "agent": "claude",
+ "model": "claude-haiku-5-5",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 69.7,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "c9611ba86f15a489",
+ "starter_sha": "2467b19c828d53ad",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.008668490000000001,
+ "turns": 5,
+ "tokens": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 12804,
+  "cache_read_input_tokens": 39089,
+  "output_tokens": 11432
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 9,
+  "grader_sha": "19338dc83365cbe4"
+ },
+ "solution": "\"\"\"Cutoff ranking metrics (binary recall/precision/RR and graded nDCG) and\nreciprocal rank fusion with exact rational arithmetic.\"\"\"\n\nimport math\nimport operator\nfrom collections import defaultdict\nfrom fractions import Fraction\n\nNAN = float(\"nan\")\nMAX_GRADE = 60\n\n\ndef _as_int(name, value):\n    if isinstance(value, bool):\n        raise ValueError(f\"{name} must be an integer\")\n    try:\n        return operator.index(value)\n    except TypeError as exc:\n        raise ValueError(f\"{name} must be an integer\") from exc\n\n\ndef _check_k(k):\n    k = _as_int(\"k\", k)\n    if k < 0:\n        raise ValueError(\"k must be non-negative\")\n    return k\n\n\ndef _check_rank_constant(rank_constant):\n    c = _as_int(\"rank_constant\", rank_constant)\n    if c < 0:\n        raise ValueError(\"rank_constant must be non-negative\")\n    return c\n\n\ndef _check_grades(relevance):\n    \"\"\"Validate every grade in a relevance mapping and return a plain dict.\"\"\"\n    grades = {}\n    for doc, grade in relevance.items():\n        g = _as_int(\"relevance grade\", grade)\n        if not 0 <= g <= MAX_GRADE:\n            raise ValueError(f\"relevance grade {g} outside [0, {MAX_GRADE}]\")\n        grades[doc] = g\n    return grades\n\n\ndef _distinct_prefix(ranking, k):\n    \"\"\"First k distinct IDs, keeping first occurrences.\"\"\"\n    out = []\n    if k == 0:\n        return out\n    seen = set()\n    for doc in ranking:\n        if doc in seen:\n            continue\n        seen.add(doc)\n        out.append(doc)\n        if len(out) == k:\n            break\n    return out\n\n\ndef _metrics(ranking, grades, k):\n    \"\"\"Metrics for a validated query that has at least one relevant document.\"\"\"\n    total_relevant = sum(1 for g in grades.values() if g > 0)\n    top = _distinct_prefix(ranking, k)\n    gains = [grades.get(doc, 0) for doc in top]\n\n    hits = 0\n    first_rank = None\n    for rank, gain in enumerate(gains, 1):\n        if gain > 0:\n            hits += 1\n            if first_rank is None:\n                first_rank = rank\n\n    recall = hits / total_relevant\n    precision = hits / k if k > 0 else 0.0\n    reciprocal_rank = 1.0 / first_rank if first_rank is not None else 0.0\n\n    dcg = math.fsum((2 ** g - 1) / math.log2(rank + 1)\n                    for rank, g in enumerate(gains, 1))\n    ideal = sorted(grades.values(), reverse=True)[:k]\n    idcg = math.fsum((2 ** g - 1) / math.log2(rank + 1)\n                     for rank, g in enumerate(ideal, 1))\n    ndcg = dcg / idcg if idcg > 0 else 0.0\n\n    return (float(recall), float(precision), float(reciprocal_rank), float(ndcg))\n\n\ndef rank_metrics(ranking, relevance, k):\n    \"\"\"Return (recall, precision, reciprocal rank, nDCG) at cutoff k.\n\n    A query with no relevant documents yields four NaNs.\n    \"\"\"\n    k = _check_k(k)\n    grades = _check_grades(relevance)\n    if not any(g > 0 for g in grades.values()):\n        return (NAN, NAN, NAN, NAN)\n    return _metrics(list(ranking), grades, k)\n\n\ndef macro_metrics(rankings, relevances, k):\n    \"\"\"Macro-average metrics over queries that have relevant documents.\n\n    Returns ((recall, precision, rr, ndcg), included_query_count).\n    \"\"\"\n    k = _check_k(k)\n    if len(rankings) != len(relevances):\n        raise ValueError(\"rankings and relevances must have equal length\")\n\n    rows = []\n    for ranking, relevance in zip(rankings, relevances):\n        grades = _check_grades(relevance)\n        if any(g > 0 for g in grades.values()):\n            rows.append(_metrics(list(ranking), grades, k))\n\n    if not rows:\n        return (NAN, NAN, NAN, NAN), 0\n\n    n = len(rows)\n    means = tuple(math.fsum(row[i] for row in rows) / n for i in range(4))\n    return means, n\n\n\ndef _exact_score(score):\n    \"\"\"Convert a fusion score to an exact Fraction, rejecting nonfinite values.\"\"\"\n    if isinstance(score, Fraction):\n        return score\n    if isinstance(score, int) and not isinstance(score, bool):\n        return Fraction(score)\n    try:\n        value = float(score)\n    except (TypeError, ValueError) as exc:\n        raise ValueError(\"fusion score must be a real number\") from exc\n    if not math.isfinite(value):\n        raise ValueError(\"fusion scores must be finite\")\n    return Fraction(value)\n\n\ndef rrf(rankings, rank_constant=60):\n    \"\"\"Reciprocal rank fusion with competition ranking and exact totals.\n\n    Returns a list of (doc_id, score) sorted by exact total descending, then\n    doc_id ascending.\n    \"\"\"\n    rank_constant = _check_rank_constant(rank_constant)\n\n    totals = defaultdict(Fraction)\n    for ranking in rankings:\n        best = {}\n        for doc, score in ranking:\n            value = _exact_score(score)\n            if doc not in best or value > best[doc]:\n                best[doc] = value\n\n        ordered = sorted(best.items(), key=lambda item: item[1], reverse=True)\n        rank = 0\n        previous = None\n        for position, (doc, value) in enumerate(ordered, 1):\n            if previous is None or value != previous:\n                rank = position\n                previous = value\n            totals[doc] += Fraction(1, rank_constant + rank)\n\n    ordered_totals = sorted(totals.items(), key=lambda item: (-item[1], item[0]))\n    return [(doc, float(total)) for doc, total in ordered_totals]\n"
+}

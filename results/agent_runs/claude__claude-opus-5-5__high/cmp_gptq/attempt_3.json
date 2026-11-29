@@ -1,0 +1,39 @@
+{
+ "task": "cmp_gptq",
+ "agent": "claude",
+ "model": "claude-opus-5-5",
+ "effort": "high",
+ "attempt": 3,
+ "wall_seconds": 159.3,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "36219f541fc0160e",
+ "starter_sha": "5e671659bf580160",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.520013,
+ "turns": 5,
+ "tokens": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 22139,
+  "cache_read_input_tokens": 69505,
+  "output_tokens": 16448
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 14,
+  "grader_sha": "ab00cb35dbc91f93"
+ },
+ "solution": "import numpy as np\n\n\ndef _check_matrix(name, A):\n    if not isinstance(A, np.ndarray) or A.dtype.type not in (np.float32, np.float64):\n        raise TypeError(f\"{name} must be a numpy.ndarray of dtype float32 or float64\")\n\n\ndef _validate(W, X, bits, group_size, percdamp, actorder):\n    _check_matrix(\"W\", W)\n    _check_matrix(\"X\", X)\n    for name, v in ((\"bits\", bits), (\"group_size\", group_size)):\n        if isinstance(v, bool) or not isinstance(v, int):\n            raise TypeError(f\"{name} must be an int\")\n    if isinstance(percdamp, bool) or not isinstance(\n        percdamp, (int, float, np.integer, np.floating)\n    ):\n        raise TypeError(\"percdamp must be a real number\")\n    if not isinstance(actorder, bool):\n        raise TypeError(\"actorder must be a bool\")\n\n    if W.ndim != 2 or X.ndim != 2:\n        raise ValueError(\"W and X must be 2-D\")\n    if W.size == 0 or X.shape[0] < 1:\n        raise ValueError(\"W must be non-empty and X must have at least one sample\")\n    if X.shape[1] != W.shape[1]:\n        raise ValueError(\"X and W must have the same number of columns\")\n    if not np.isfinite(W).all() or not np.isfinite(X).all():\n        raise ValueError(\"W and X must be finite\")\n    if not 2 <= bits <= 8:\n        raise ValueError(\"bits must be in [2, 8]\")\n    if group_size != -1 and group_size < 1:\n        raise ValueError(\"group_size must be -1 or positive\")\n    try:\n        pd = float(percdamp)\n    except OverflowError:\n        raise ValueError(\"percdamp must be finite\") from None\n    if not np.isfinite(pd) or pd <= 0:\n        raise ValueError(\"percdamp must be positive and finite\")\n    return pd\n\n\ndef _pow2(a):\n    \"\"\"Power of two just above a (elementwise, a > 0).\"\"\"\n    return np.ldexp(1.0, np.minimum(np.frexp(a)[1], 1023))\n\n\ndef _feedback_rows(A, root_damp):\n    \"\"\"Row p holds Hinv[p, j] / Hinv[p, p] for j >= p, with Hinv the inverse of\n    H = A.T A + root_damp**2 I restricted to columns p.. (0 for j < p).\n\n    H = R R^T with R upper, so U = R^-1 is the upper Cholesky factor of H^-1.\n    R comes from a QR of the augmented matrix with its columns reversed: H is\n    never squared up or inverted, so near-singular H loses far fewer digits.\n    \"\"\"\n    n, m = A.shape\n    T = np.linalg.qr(np.vstack([A, root_damp * np.eye(m)])[:, ::-1], mode=\"r\")\n    R = np.triu(T.T[::-1, ::-1])\n    d = np.diagonal(R)\n    bad = np.flatnonzero(d == 0)\n    R[bad, bad] = root_damp\n    U = np.triu(np.linalg.solve(R, np.eye(m)))\n    V = U / np.diagonal(U)[:, None]\n\n    # Orthogonal columns must exchange exactly nothing: rounding noise on a zero\n    # weight would otherwise turn an all-zero group into a spurious tiny scale.\n    # V[p, j] is zero when j cannot be reached from p through columns >= p.\n    An = A / _pow2(np.abs(A).max(axis=0))\n    absA = np.abs(An)\n    tol = 8.0 * np.sqrt(n) * np.finfo(np.float64).eps\n    linked = np.abs(An.T @ An) > tol * (absA.T @ absA)\n    label = np.arange(m)\n    for p in range(m - 1, -1, -1):\n        nb = p + 1 + np.flatnonzero(linked[p, p + 1:])\n        if nb.size:\n            label[np.isin(label, label[nb])] = p\n        V[p, label != p] = 0.0\n    return V\n\n\ndef gptq_quantize(W, X, bits, group_size, percdamp=0.01, actorder=False):\n    pd = _validate(W, X, bits, group_size, percdamp, actorder)\n    W = np.array(W, dtype=np.float64, order=\"C\")\n    X = np.array(X, dtype=np.float64, order=\"C\")\n    rows, cols = W.shape\n    n = X.shape[0]\n    qmax = 2 ** (bits - 1) - 1\n    gs = cols if group_size == -1 else min(group_size, cols)\n    n_groups = -(-cols // gs)\n    group = np.arange(cols) // gs\n\n    dead = ~(X != 0).any(axis=0)\n    n_dead = int(dead.sum())\n    W[:, dead] = 0.0\n\n    # Scale X by a power of two (exact) so H can neither overflow nor underflow.\n    # H is scaled by 1 / s**2 throughout, which the feedback ratios do not see.\n    s = 1.0\n    if n_dead < cols:\n        s = float(_pow2(np.abs(X).max()))\n        if n_dead:\n            s = max(s, 1.0)\n    X /= s\n    # Summing sorted squares makes columns equal up to sign/permutation tie exactly.\n    diag = np.sort(X * X, axis=0).sum(axis=0) * 2.0 / n\n    dead_total = n_dead * (1.0 / s) ** 2 if n_dead else 0.0\n    mean = (diag[~dead].sum() + dead_total) / cols\n    root_damp = float(np.sqrt(pd) * np.sqrt(mean))\n\n    if actorder:\n        order = np.lexsort((np.arange(cols), -diag, dead))\n    else:\n        order = np.arange(cols)\n\n    # Dead columns are decoupled from everything, so only live ones are factored.\n    live = order[~dead[order]]\n    if live.size:\n        V = _feedback_rows(X[:, live] * np.sqrt(2.0 / n), root_damp)\n\n    codes = np.zeros((rows, cols), dtype=np.int8)\n    scales = np.ones((rows, n_groups), dtype=np.float64)\n    fixed = np.zeros(n_groups, dtype=bool)\n    p = 0\n    for c in order:\n        g = group[c]\n        if not fixed[g]:\n            sc = np.abs(W[:, g * gs:(g + 1) * gs]).max(axis=1) / qmax\n            scales[:, g] = np.where(sc == 0, 1.0, sc)\n            fixed[g] = True\n        if dead[c]:\n            continue\n        w = W[:, c].copy()\n        with np.errstate(over=\"ignore\"):\n            code = np.clip(np.rint(w / scales[:, g]), -qmax, qmax)\n        codes[:, c] = code\n        e = w - code * scales[:, g]\n        W[:, live[p + 1:]] -= np.outer(e, V[p, p + 1:])\n        p += 1\n\n    Q = codes.astype(np.float64) * scales[:, group]\n    return codes, scales, Q\n"
+}

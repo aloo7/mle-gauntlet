@@ -1,0 +1,39 @@
+{
+ "task": "cmp_gptq",
+ "agent": "claude",
+ "model": "claude-haiku-5-5",
+ "effort": "high",
+ "attempt": 2,
+ "wall_seconds": 132.2,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "36219f541fc0160e",
+ "starter_sha": "5e671659bf580160",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.018504660000000003,
+ "turns": 7,
+ "tokens": {
+  "input_tokens": 14,
+  "cache_creation_input_tokens": 26479,
+  "cache_read_input_tokens": 121546,
+  "output_tokens": 23984
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 14,
+  "grader_sha": "ab00cb35dbc91f93"
+ },
+ "solution": "import numbers\n\nimport numpy as np\n\n\ndef _is_int(v):\n    return isinstance(v, (int, np.integer)) and not isinstance(v, (bool, np.bool_))\n\n\ndef _is_real(v):\n    return isinstance(v, numbers.Real) and not isinstance(v, (bool, np.bool_))\n\n\ndef _check_array(name, A):\n    if not isinstance(A, np.ndarray):\n        raise TypeError(f\"{name} must be a numpy.ndarray\")\n    if A.dtype not in (np.float32, np.float64):\n        raise TypeError(f\"{name} must have dtype float32 or float64\")\n\n\ndef gptq_quantize(\n    W: np.ndarray, X: np.ndarray, bits: int, group_size: int,\n    percdamp: float = 0.01, actorder: bool = False,\n):\n    # ---- R7: validation -------------------------------------------------\n    _check_array(\"W\", W)\n    _check_array(\"X\", X)\n    if W.ndim != 2 or X.ndim != 2:\n        raise ValueError(\"W and X must be 2-D\")\n    if W.size == 0:\n        raise ValueError(\"W must be non-empty\")\n    if X.shape[0] < 1:\n        raise ValueError(\"X must have at least one sample\")\n    if X.shape[1] != W.shape[1]:\n        raise ValueError(\"X.shape[1] must equal W.shape[1]\")\n    if not np.all(np.isfinite(W)) or not np.all(np.isfinite(X)):\n        raise ValueError(\"W and X must be finite\")\n\n    if not _is_int(bits):\n        raise TypeError(\"bits must be an int\")\n    if not 2 <= bits <= 8:\n        raise ValueError(\"bits must be in [2, 8]\")\n\n    if not _is_int(group_size):\n        raise TypeError(\"group_size must be an int\")\n    if not (group_size == -1 or group_size > 0):\n        raise ValueError(\"group_size must be -1 or positive\")\n\n    if not _is_real(percdamp):\n        raise TypeError(\"percdamp must be a real number\")\n    percdamp = float(percdamp)\n    if not (np.isfinite(percdamp) and percdamp > 0):\n        raise ValueError(\"percdamp must be a positive finite number\")\n\n    if not isinstance(actorder, (bool, np.bool_)):\n        raise TypeError(\"actorder must be a bool\")\n    actorder = bool(actorder)\n\n    # ---- work in float64 on private copies (inputs are never modified) ----\n    Wk = np.array(W, dtype=np.float64, copy=True)\n    Xf = np.array(X, dtype=np.float64, copy=True)\n    rows, cols = Wk.shape\n    n = Xf.shape[0]\n    qmax = 2 ** (bits - 1) - 1\n    gs = cols if group_size == -1 else int(group_size)\n    n_groups = -(-cols // gs)\n\n    # ---- R1: Hessian, dead columns, damping -------------------------------\n    H = 2.0 * Xf.T @ Xf / n\n    diag_before = np.diag(H).copy()\n    dead_idx = np.nonzero(diag_before == 0)[0]\n    if dead_idx.size:\n        H[dead_idx, dead_idx] = 1.0\n        Wk[:, dead_idx] = 0.0\n\n    # ---- R4: processing order -------------------------------------------\n    # Order by decreasing diagonal before the dead fix / damping; the\n    # sort is stable so ties keep increasing index order.\n    if actorder:\n        order = np.argsort(-diag_before, kind=\"stable\")\n    else:\n        order = np.arange(cols)\n\n    # Damping (uses the diagonal after the dead fix).\n    damp = percdamp * np.mean(np.diag(H))\n    H = H + damp * np.eye(cols)\n\n    # Hessian in processing order; its inverse's upper Cholesky factor U\n    # gives the OBS updates of the restricted inverses (fast form).\n    Hp = H[np.ix_(order, order)]\n    Minv = np.linalg.inv(Hp)\n    Minv = (Minv + Minv.T) / 2.0\n    L = np.linalg.cholesky(Minv)\n    U = L.T  # upper triangular, Minv = U.T @ U\n\n    # ---- R2/R3: grouped quantisation with error feedback ------------------\n    scales = np.ones((rows, n_groups), dtype=np.float64)\n    group_done = np.zeros(n_groups, dtype=bool)\n    codes = np.zeros((rows, cols), dtype=np.int8)\n    Q = np.zeros((rows, cols), dtype=np.float64)\n\n    for p in range(cols):\n        c = int(order[p])\n        g = c // gs\n        if not group_done[g]:\n            lo, hi = g * gs, min((g + 1) * gs, cols)\n            amax = np.max(np.abs(Wk[:, lo:hi]), axis=1)\n            scale = np.where(amax == 0.0, 1.0, amax / qmax)\n            scales[:, g] = scale\n            group_done[g] = True\n        scale = scales[:, g]\n\n        w = Wk[:, c]\n        code = np.clip(np.rint(w / scale), -qmax, qmax)\n        q = code * scale\n        codes[:, c] = code.astype(np.int8)\n        Q[:, c] = q\n\n        if p + 1 < cols:\n            e = w - q\n            err = e / U[p, p]\n            rest = order[p + 1:]\n            Wk[:, rest] -= np.outer(err, U[p, p + 1:])\n\n    return codes, scales, Q\n"
+}

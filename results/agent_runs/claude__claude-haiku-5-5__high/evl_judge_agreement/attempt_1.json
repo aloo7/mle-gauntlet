@@ -1,0 +1,39 @@
+{
+ "task": "evl_judge_agreement",
+ "agent": "claude",
+ "model": "claude-haiku-5-5",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 47.6,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "a1f18b10b1f7123d",
+ "starter_sha": "4e85ebb99d618d59",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.00661971,
+ "turns": 5,
+ "tokens": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 9904,
+  "cache_read_input_tokens": 49391,
+  "output_tokens": 8288
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 10,
+  "grader_sha": "8f3329cc7d3b9e03"
+ },
+ "solution": "\"\"\"Ordinal agreement (weighted/unweighted Cohen's kappa) and paired position-bias test.\n\nExact rational arithmetic is used for the agreement statistics and the\ncorrected win rate so that the only rounding is the final conversion to float.\n\"\"\"\n\nfrom collections import Counter\nfrom fractions import Fraction\nfrom math import comb, sqrt\n\n_Z = 1.959963984540054\n\n\ndef _check_pair_lengths(a, b):\n    if len(a) != len(b):\n        raise ValueError(\"sequences must have equal length\")\n    if len(a) == 0:\n        raise ValueError(\"sequences must be nonempty\")\n\n\ndef cohen_kappa(a, b, levels, *, weighted=False):\n    _check_pair_lengths(a, b)\n    if isinstance(levels, bool) or not isinstance(levels, int):\n        raise ValueError(\"levels must be an integer\")\n    if levels <= 0:\n        raise ValueError(\"levels must be positive\")\n    for x in list(a) + list(b):\n        if isinstance(x, bool) or not isinstance(x, int):\n            raise ValueError(\"labels must be integers\")\n        if x < 0 or x >= levels:\n            raise ValueError(\"label out of range\")\n\n    n = len(a)\n\n    def cost(x, y):\n        if weighted:\n            d = x - y\n            return d * d\n        return 0 if x == y else 1\n\n    # Observed disagreement: mean cost over matched pairs.\n    observed_total = 0\n    for x, y in zip(a, b):\n        observed_total += cost(x, y)\n    observed = Fraction(observed_total, n)\n\n    # Expected disagreement: mean cost over independent draws from the marginals.\n    ca = Counter(a)\n    cb = Counter(b)\n    expected_total = 0\n    for x, nx in ca.items():\n        for y, ny in cb.items():\n            expected_total += nx * ny * cost(x, y)\n    expected = Fraction(expected_total, n * n)\n\n    if expected == 0:\n        return 1.0\n    return float(1 - observed / expected)\n\n\ndef _verdict_ok(v):\n    return v in (-1, 0, 1) and not isinstance(v, bool)\n\n\ndef _binomial_two_sided_p(f, s):\n    m = f + s\n    if m == 0:\n        return 1.0\n    tail = 0\n    for i in range(min(f, s) + 1):\n        tail += comb(m, i)\n    numerator = 2 * tail\n    denominator = 1 << m\n    if numerator >= denominator:\n        return 1.0\n    # int / int true division is correctly rounded in CPython.\n    return numerator / denominator\n\n\ndef swap_test(ab, ba):\n    if len(ab) != len(ba):\n        raise ValueError(\"verdict sequences must have equal length\")\n    n = len(ab)\n    if n == 0:\n        raise ValueError(\"verdict sequences must be nonempty\")\n    for v in ab:\n        if not _verdict_ok(v):\n            raise ValueError(\"verdict outside {-1, 0, 1}\")\n    for v in ba:\n        if not _verdict_ok(v):\n            raise ValueError(\"verdict outside {-1, 0, 1}\")\n\n    a_both = b_both = both_tie = one_tie = first_both = second_both = 0\n    total_credit = Fraction(0)\n    for v1, v2 in zip(ab, ba):\n        # Orientation ab: A is first, so verdict 1 favours A.\n        # Orientation ba: B is first, so verdict -1 favours A.\n        if v1 == 1 and v2 == -1:\n            a_both += 1\n        elif v1 == -1 and v2 == 1:\n            b_both += 1\n        elif v1 == 0 and v2 == 0:\n            both_tie += 1\n        elif v1 == 0 or v2 == 0:\n            one_tie += 1\n        elif v1 == 1 and v2 == 1:\n            first_both += 1\n        else:  # v1 == -1 and v2 == -1\n            second_both += 1\n\n        credit_ab = Fraction(v1 + 1, 2)   # 1 A, 0.5 tie, 0 B\n        credit_ba = Fraction(1 - v2, 2)   # 1 A, 0.5 tie, 0 B\n        total_credit += (credit_ab + credit_ba) / 2\n\n    w_exact = total_credit / n\n    w = float(w_exact)\n\n    z2 = _Z * _Z\n    denom = 1 + z2 / n\n    center = (w + z2 / (2 * n)) / denom\n    radius = _Z * sqrt((w * (1 - w) + z2 / (4 * n)) / n) / denom\n    low = center - radius\n    high = center + radius\n\n    p = _binomial_two_sided_p(first_both, second_both)\n\n    counts = (a_both, b_both, both_tie, one_tie, first_both, second_both)\n    return counts, w, low, high, p\n"
+}

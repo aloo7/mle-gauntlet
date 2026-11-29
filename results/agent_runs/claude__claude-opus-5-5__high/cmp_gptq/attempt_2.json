@@ -1,0 +1,39 @@
+{
+ "task": "cmp_gptq",
+ "agent": "claude",
+ "model": "claude-opus-5-5",
+ "effort": "high",
+ "attempt": 2,
+ "wall_seconds": 126.0,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "36219f541fc0160e",
+ "starter_sha": "5e671659bf580160",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.4109274,
+ "turns": 4,
+ "tokens": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 17103,
+  "cache_read_input_tokens": 40157,
+  "output_tokens": 13302
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 14,
+  "grader_sha": "ab00cb35dbc91f93"
+ },
+ "solution": "\"\"\"GPTQ-lite: column-by-column weight quantisation with OBS error feedback.\"\"\"\nimport math\nimport numbers\n\nimport numpy as np\n\n__all__ = [\"gptq_quantize\"]\n\n\ndef _validate(W, X, bits, group_size, percdamp, actorder):\n    for name, a in ((\"W\", W), (\"X\", X)):\n        if not isinstance(a, np.ndarray):\n            raise TypeError(f\"{name} must be a numpy.ndarray\")\n        if a.dtype.type not in (np.float32, np.float64):\n            raise TypeError(f\"{name} must have dtype float32 or float64, got {a.dtype}\")\n    for name, v in ((\"bits\", bits), (\"group_size\", group_size)):\n        if isinstance(v, bool) or not isinstance(v, int):\n            raise TypeError(f\"{name} must be an int\")\n    if isinstance(percdamp, (bool, np.bool_)) or not isinstance(percdamp, numbers.Real):\n        raise TypeError(\"percdamp must be a real number\")\n    if not isinstance(actorder, bool):\n        raise TypeError(\"actorder must be a bool\")\n\n    for name, a in ((\"W\", W), (\"X\", X)):\n        if a.ndim != 2:\n            raise ValueError(f\"{name} must be 2-D\")\n        if not np.all(np.isfinite(a)):\n            raise ValueError(f\"{name} must be finite\")\n    if W.size == 0:\n        raise ValueError(\"W must be non-empty\")\n    if X.shape[0] < 1:\n        raise ValueError(\"X must have at least one sample\")\n    if X.shape[1] != W.shape[1]:\n        raise ValueError(\"X and W must have the same number of columns\")\n    if not 2 <= bits <= 8:\n        raise ValueError(\"bits must be in [2, 8]\")\n    if group_size != -1 and group_size < 1:\n        raise ValueError(\"group_size must be -1 or positive\")\n    try:\n        pd = float(percdamp)\n    except OverflowError:\n        raise ValueError(\"percdamp must be finite\") from None\n    if not (math.isfinite(pd) and pd > 0.0):\n        raise ValueError(\"percdamp must be positive and finite\")\n    return pd\n\n\ndef _coupled(X):\n    \"\"\"Boolean matrix: which pairs of (live) columns have a non-zero inner product.\"\"\"\n    _, ex = np.frexp(np.abs(X).max(axis=0))\n    Y = np.ldexp(X, -ex)  # power-of-two column scaling, cannot underflow to a false zero\n    G = Y.T @ Y\n    norm = np.sqrt(np.diag(G))\n    # Entries at rounding level are re-evaluated, so exact cancellation is recognised.\n    doubtful = (G != 0) & (np.abs(G) <= 1e-12 * norm[:, None] * norm[None, :])\n    for a, b in np.argwhere(np.triu(doubtful, 1)):\n        G[a, b] = G[b, a] = math.fsum(Y[:, a] * Y[:, b])\n    return G != 0\n\n\ndef _feedback(X, root_damp):\n    \"\"\"F[p, j] = Hinv[p, j] / Hinv[p, p] (j > p), Hinv restricted to columns p, p+1, ...\n\n    The columns of X are live and in processing order and H is proportional to\n    X.T @ X + root_damp**2 * I.  With that matrix = L L.T, L *upper* triangular, the\n    factor of the inverse is U = inv(L).  L comes from a QR factorisation of the\n    reversed columns, which avoids squaring the condition number.\n    \"\"\"\n    k = X.shape[1]\n    A = np.vstack([X[:, ::-1], root_damp * np.eye(k)])\n    R = np.triu(np.linalg.qr(A, mode=\"r\"))\n    # R is upper triangular, so this is plain back substitution.\n    U = np.linalg.solve(R, np.eye(k)).T[::-1, ::-1]\n    F = U / np.diag(U)[:, None]\n\n    # Columns that are not connected to p through columns p, p+1, ... receive exactly\n    # nothing; remove the rounding noise (it would turn an all-zero group into a\n    # group with a tiny non-zero scale).\n    linked = _coupled(X)\n    label = np.full(k, -1)\n    for p in range(k - 1, -1, -1):\n        nbrs = label[p + 1:][linked[p, p + 1:]]\n        label[np.isin(label, nbrs)] = p\n        label[p] = p\n        F[p, label != p] = 0.0\n    return F\n\n\ndef gptq_quantize(W, X, bits, group_size, percdamp=0.01, actorder=False):\n    percdamp = _validate(W, X, bits, group_size, percdamp, actorder)\n    W = np.array(W, dtype=np.float64)  # private copies\n    X = np.array(X, dtype=np.float64)\n    n = X.shape[0]\n    rows, cols = W.shape\n    qmax = 2 ** (bits - 1) - 1\n    gs = cols if group_size == -1 else min(group_size, cols)\n    n_groups = -(-cols // gs)\n\n    with np.errstate(all=\"ignore\"):\n        dead = ~np.any(X != 0, axis=0)\n        W[:, dead] = 0.0\n\n        # H is used only up to a common factor, so work with (n / 2) * H and scale X by\n        # a power of two against overflow/underflow (the dead 1.0 entries scale along).\n        ref = float(np.abs(X).max())\n        if dead.any():\n            ref = max(ref, 1.0)\n        _, ex = math.frexp(ref)\n        X = np.ldexp(X, -ex)\n        # fsum: equal (or permuted) columns get bit-identical values, so stable ties.\n        diag = np.array([math.fsum(c) for c in (X * X).T.tolist()])\n        fixed = np.where(dead, math.ldexp(n / 2.0, -2 * ex), diag)\n        root_damp = math.sqrt(percdamp) * math.sqrt(math.fsum(fixed.tolist()) / cols)\n\n        if actorder:\n            order = np.lexsort((-diag, dead))  # stable; dead columns last\n        else:\n            order = np.arange(cols)\n\n        live = order[~dead[order]]\n        F = _feedback(X[:, live], root_damp) if live.size else None\n\n        codes = np.zeros((rows, cols), dtype=np.int8)\n        scales = np.ones((rows, n_groups), dtype=np.float64)\n        Q = np.zeros((rows, cols), dtype=np.float64)\n        seen = [False] * n_groups\n        p = 0  # position within `live`\n        for c in order.tolist():\n            g = c // gs\n            if not seen[g]:\n                seen[g] = True\n                amax = np.abs(W[:, g * gs:(g + 1) * gs]).max(axis=1)\n                scales[:, g] = np.where(amax == 0, 1.0, amax / qmax)\n            if dead[c]:\n                continue  # weight 0, code 0, no coupling\n            s = scales[:, g]\n            w = W[:, c]\n            q = np.where(w == 0, 0.0, np.clip(np.rint(w / s), -qmax, qmax))\n            codes[:, c] = q\n            Q[:, c] = codes[:, c] * s\n            e = w - Q[:, c]\n            W[:, live[p + 1:]] -= np.outer(e, F[p, p + 1:])\n            p += 1\n    return codes, scales, Q\n"
+}

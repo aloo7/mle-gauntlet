@@ -1,0 +1,39 @@
+{
+ "task": "rag_bm25",
+ "agent": "claude",
+ "model": "claude-haiku-5-5",
+ "effort": "high",
+ "attempt": 2,
+ "wall_seconds": 46.9,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "af31e43aca983857",
+ "starter_sha": "f447214c771478e1",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.0060427699999999985,
+ "turns": 6,
+ "tokens": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 9292,
+  "cache_read_input_tokens": 61617,
+  "output_tokens": 7134
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 10,
+  "grader_sha": "58050c55c5c249ca"
+ },
+ "solution": "\"\"\"Incremental BM25 with an inverted index and sparse top-k search.\"\"\"\n\nimport heapq\nimport math\nfrom collections import Counter\n\n\nclass BM25:\n    def __init__(self, k1: float = 1.2, b: float = 0.75) -> None:\n        k1 = float(k1)\n        b = float(b)\n        if not (math.isfinite(k1) and 0.0 <= k1 <= 100.0):\n            raise ValueError(\"k1 must be finite and in [0, 100]\")\n        if not (math.isfinite(b) and 0.0 <= b <= 1.0):\n            raise ValueError(\"b must be finite and in [0, 1]\")\n        self.k1 = k1\n        self.b = b\n        # doc_id -> (token frequency Counter, token count)\n        self._docs = {}\n        # term -> {doc_id: tf}\n        self._postings = {}\n        # sum of token counts over live documents (exact integer)\n        self._total_len = 0\n\n    def add(self, doc_id: str, tokens) -> None:\n        if doc_id in self._docs:\n            raise ValueError(f\"duplicate live document id: {doc_id!r}\")\n        tokens = list(tokens)\n        counts = Counter(tokens)  # may raise before any mutation\n        length = len(tokens)\n        self._docs[doc_id] = (counts, length)\n        for term, tf in counts.items():\n            self._postings.setdefault(term, {})[doc_id] = tf\n        self._total_len += length\n\n    def remove(self, doc_id: str) -> None:\n        if doc_id not in self._docs:\n            raise KeyError(doc_id)\n        counts, length = self._docs.pop(doc_id)\n        for term in counts:\n            plist = self._postings[term]\n            del plist[doc_id]\n            if not plist:\n                del self._postings[term]\n        self._total_len -= length\n        if not self._docs:\n            self._total_len = 0\n\n    def _scores(self, query) -> dict:\n        n = len(self._docs)\n        if n == 0:\n            return {}\n        qcounts = Counter(query)\n        if not qcounts:\n            return {}\n        avgdl = self._total_len / n\n        k1, b = self.k1, self.b\n        scores = {}\n        for term, q in qcounts.items():\n            plist = self._postings.get(term)\n            if not plist:\n                continue\n            df = len(plist)\n            idf = math.log(1 + (n - df + 0.5) / (df + 0.5))\n            for doc_id, tf in plist.items():\n                dl = self._docs[doc_id][1]\n                norm = 1 - b + b * dl / avgdl\n                contrib = idf * tf * (k1 + 1) / (tf + k1 * norm)\n                scores[doc_id] = scores.get(doc_id, 0.0) + q * contrib\n        return scores\n\n    def score(self, query) -> dict:\n        return {doc_id: float(s) for doc_id, s in self._scores(query).items()}\n\n    def search(self, query, k: int = 10) -> list:\n        if k < 0:\n            raise ValueError(\"k must be non-negative\")\n        if k == 0:\n            return []\n        scores = self._scores(query)\n        if not scores:\n            return []\n        best = heapq.nsmallest(k, scores.items(), key=lambda kv: (-kv[1], kv[0]))\n        return [(doc_id, float(s)) for doc_id, s in best]\n"
+}

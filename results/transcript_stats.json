@@ -1,0 +1,14 @@
+{
+ "claude__claude-haiku-5-5__high": {
+  "attempts": 48,
+  "median_tool_calls": 6.0,
+  "max_tool_calls": 47,
+  "attempts_with_self_check": 46
+ },
+ "claude__claude-opus-5-5__high": {
+  "attempts": 75,
+  "median_tool_calls": 2,
+  "max_tool_calls": 10,
+  "attempts_with_self_check": 75
+ }
+}

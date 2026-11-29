@@ -1,0 +1,568 @@
+{
+ "cmp_gptq": [
+  {
+   "line": 17,
+   "edit": "delete `raise ValueError('X needs at least one sample')`",
+   "reading": "guard: a later statement raises the same exception or gives the same result, so removing or moving the guard changes nothing a caller sees"
+  },
+  {
+   "line": 26,
+   "edit": "1 -> 2",
+   "reading": "guard: a later statement raises the same exception or gives the same result, so removing or moving the guard changes nothing a caller sees"
+  },
+  {
+   "line": 56,
+   "edit": "np.int64 -> np.int32",
+   "reading": "integer width: every value fits in int32 for the sizes the spec allows"
+  }
+ ],
+ "cmp_int8": [
+  {
+   "line": 28,
+   "edit": "1 -> 2",
+   "reading": "NumPy infers the size for -2 as it does for -1"
+  },
+  {
+   "line": 75,
+   "edit": "np.int64 -> np.int32",
+   "reading": "integer width: every value fits in int32 for the sizes the spec allows"
+  },
+  {
+   "line": 80,
+   "edit": "np.int64 -> np.int32",
+   "reading": "integer width: every value fits in int32 for the sizes the spec allows"
+  },
+  {
+   "line": 88,
+   "edit": "np.int64 -> np.int32",
+   "reading": "integer width: every value fits in int32 for the sizes the spec allows"
+  },
+  {
+   "line": 80,
+   "edit": "np.int64 -> np.int32",
+   "reading": "integer width: every value fits in int32 for the sizes the spec allows"
+  },
+  {
+   "line": 68,
+   "edit": "np.isfinite(sw).all() and (sw > 0).all() -> np.isfinite(sw).all() or (sw > 0).all()",
+   "reading": "guard: an infinite, zero or negative scale is rejected again by fixed_point_multiplier, which raises the same ValueError"
+  },
+  {
+   "line": 8,
+   "edit": "2 ** 31 - 1 -> 2 ** 31 + 1",
+   "reading": "the two clip limits differ by 2 in 2**31, which can change an int8 output only on an exact rounding tie at saturation"
+  },
+  {
+   "line": 68,
+   "edit": "sw > 0 -> sw >= 0",
+   "reading": "guard: an infinite, zero or negative scale is rejected again by fixed_point_multiplier, which raises the same ValueError"
+  }
+ ],
+ "cmp_lora": [
+  {
+   "line": 54,
+   "edit": "torch.randn(r, self.base.in_features) / math.sqrt(self.base.in_features) -> torch.randn(r, self.base.in_features) * math.sqrt(self.base.in_features)",
+   "reading": "outside the spec: TASK.md says the exact random initialisation of A is not tested"
+  },
+  {
+   "line": 116,
+   "edit": "self.p > 0.0 -> self.p >= 0.0",
+   "reading": "dropout 0 computes the same values through the dropout call"
+  },
+  {
+   "line": 46,
+   "edit": "delete `raise TypeError('r must be an int')`",
+   "reading": "guard: a later statement raises the same exception or gives the same result, so removing or moving the guard changes nothing a caller sees"
+  },
+  {
+   "line": 129,
+   "edit": "delete `super()._load_from_state_dict(state_dict, prefix, *args, **kwargs)`",
+   "reading": "the base layer and the adapters are child modules and load themselves; the class owns no parameters of its own"
+  }
+ ],
+ "dat_leakage": [
+  {
+   "line": 90,
+   "edit": "True -> False",
+   "reading": "zip strict flag: the lengths were already checked"
+  },
+  {
+   "line": 68,
+   "edit": "sorted -> list",
+   "reading": "the groups are built in increasing index order, so they are already sorted"
+  },
+  {
+   "line": 101,
+   "edit": "2 -> 3",
+   "reading": "with no rows outside the fold every encoded score is the same constant, and all ties count one half whatever it is"
+  },
+  {
+   "line": 23,
+   "edit": "True -> False",
+   "reading": "zip strict flag: the lengths were already checked"
+  },
+  {
+   "line": 101,
+   "edit": "1 -> 2",
+   "reading": "with no rows outside the fold every encoded score is the same constant, and all ties count one half whatever it is"
+  }
+ ],
+ "dat_minhash": [
+  {
+   "line": 173,
+   "edit": "sorted -> list",
+   "reading": "the sort before it is stable, so members are already in index order"
+  },
+  {
+   "line": 201,
+   "edit": "delete `size[ru] += size[rv]`",
+   "reading": "speed only: copy or union order changes cost, not results"
+  },
+  {
+   "line": 93,
+   "edit": "False -> True",
+   "reading": "speed only: copy or union order changes cost, not results"
+  },
+  {
+   "line": 62,
+   "edit": "s >= _P -> s > _P",
+   "reading": "s equals p only if a factor is 0 mod p, and the next reduction maps p to 0"
+  },
+  {
+   "line": 215,
+   "edit": "delete `raise ValueError(f'{name} must be an int >= {low}')`",
+   "reading": "guard: a later statement raises the same exception or gives the same result, so removing or moving the guard changes nothing a caller sees"
+  },
+  {
+   "line": 81,
+   "edit": "if h.ndim != 1 or h.dtype.kind not in 'iu' -> if False",
+   "reading": "guard: a later statement raises the same exception or gives the same result, so removing or moving the guard changes nothing a caller sees"
+  },
+  {
+   "line": 171,
+   "edit": "ends - starts > 1 -> ends - starts >= 1",
+   "reading": "groups of one row have no pair to emit"
+  },
+  {
+   "line": 33,
+   "edit": "if not isinstance(text, str) -> if False",
+   "reading": "guard: a later statement raises the same exception or gives the same result, so removing or moving the guard changes nothing a caller sees"
+  },
+  {
+   "line": 18,
+   "edit": "2048 -> 2049",
+   "reading": "chunk size: changes memory use only"
+  }
+ ],
+ "evl_calibration": [
+  {
+   "line": 70,
+   "edit": "if large == upper -> if False",
+   "reading": "after 60 halvings the other endpoint equals this one to rounding, so both branches return the same temperature"
+  },
+  {
+   "line": 30,
+   "edit": "np.abs(data.sum(axis=1) - 1) > 1e-06 -> np.abs(data.sum(axis=1) - 1) >= 1e-06",
+   "reading": "a row sum exactly 1e-6 from 1 is not representable in the tested data"
+  },
+  {
+   "line": 57,
+   "edit": "mass.sum -> mass.mean",
+   "reading": "only the sign of the derivative is used by the bisection; a positive factor cannot change it"
+  },
+  {
+   "line": 57,
+   "edit": "((mass * gaps).sum(axis=1) / mass.sum(axis=1)).sum -> ((mass * gaps).sum(axis=1) / mass.sum(axis=1)).mean",
+   "reading": "only the sign of the derivative is used by the bisection; a positive factor cannot change it"
+  }
+ ],
+ "evl_judge_agreement": [
+  {
+   "line": 13,
+   "edit": "True -> False",
+   "reading": "zip strict flag: the lengths were already checked"
+  }
+ ],
+ "evl_pass_at_k": [
+  {
+   "line": 29,
+   "edit": "True -> False",
+   "reading": "zip strict flag: the lengths were already checked"
+  },
+  {
+   "line": 14,
+   "edit": "sorted -> list",
+   "reading": "the product is symmetric in c and k; sorting only picks the shorter one"
+  }
+ ],
+ "inf_kv_cache": [
+  {
+   "line": 35,
+   "edit": "torch.float64 -> torch.float32",
+   "reading": "float32 positions times float64 frequencies promote to float64, and positions are exact in float32"
+  },
+  {
+   "line": 109,
+   "edit": "if self.state is None -> if False",
+   "reading": "guard: a later statement raises the same exception or gives the same result, so removing or moving the guard changes nothing a caller sees"
+  },
+  {
+   "line": 74,
+   "edit": "if x.shape[2] != self.d -> if False",
+   "reading": "guard: a later statement raises the same exception or gives the same result, so removing or moving the guard changes nothing a caller sees"
+  },
+  {
+   "line": 119,
+   "edit": "if n == 0 -> if False",
+   "reading": "the zero case does nothing on the general path as well"
+  },
+  {
+   "line": 13,
+   "edit": "0 -> 1",
+   "reading": "the weight matrices are square, so both dimensions are equal"
+  }
+ ],
+ "inf_paged_kv": [
+  {
+   "line": 42,
+   "edit": "if seq_id not in self._seqs -> if False",
+   "reading": "guard: a later statement raises the same exception or gives the same result, so removing or moving the guard changes nothing a caller sees"
+  }
+ ],
+ "inf_sampling": [
+  {
+   "line": 88,
+   "edit": "min_p > 0 -> min_p >= 0",
+   "reading": "min_p 0 keeps every token on the general path as well"
+  },
+  {
+   "line": 36,
+   "edit": "delete `raise ValueError('logits must be 2-D')`",
+   "reading": "guard: a later statement raises the same exception or gives the same result, so removing or moving the guard changes nothing a caller sees"
+  },
+  {
+   "line": 53,
+   "edit": "np.int64 -> np.int32",
+   "reading": "integer width: every value fits in int32 for the sizes the spec allows"
+  }
+ ],
+ "knl_ce_memory": [
+  {
+   "line": 95,
+   "edit": "0 -> 1",
+   "reading": "ignored tokens are zeroed afterwards, so any valid class will do"
+  },
+  {
+   "line": 39,
+   "edit": "if weight.shape[0] == 0 -> if False",
+   "reading": "guard: a later statement raises the same exception or gives the same result, so removing or moving the guard changes nothing a caller sees"
+  },
+  {
+   "line": 123,
+   "edit": "False -> True",
+   "reading": "speed only: copy or union order changes cost, not results"
+  },
+  {
+   "line": 83,
+   "edit": "False -> True",
+   "reading": "speed only: copy or union order changes cost, not results"
+  },
+  {
+   "line": 40,
+   "edit": "delete `raise ValueError('the vocabulary is empty')`",
+   "reading": "guard: a later statement raises the same exception or gives the same result, so removing or moving the guard changes nothing a caller sees"
+  },
+  {
+   "line": 66,
+   "edit": "np.int64 -> np.int32",
+   "reading": "integer width: every value fits in int32 for the sizes the spec allows"
+  }
+ ],
+ "knl_fp8_cast": [
+  {
+   "line": 45,
+   "edit": "0 -> 1",
+   "reading": "affects only float32 values far below the smallest FP8 subnormal, which all round to 0"
+  },
+  {
+   "line": 44,
+   "edit": "biased > 0 -> biased >= 0",
+   "reading": "float32 subnormals are far below half of the smallest FP8 subnormal and round to zero either way"
+  },
+  {
+   "line": 44,
+   "edit": "0 -> 1",
+   "reading": "float32 subnormals are far below half of the smallest FP8 subnormal and round to zero either way"
+  },
+  {
+   "line": 12,
+   "edit": "np.float64 -> np.float32",
+   "reading": "table values are exact in float32"
+  }
+ ],
+ "knl_logsumexp": [
+  {
+   "line": 117,
+   "edit": "9 -> 10",
+   "reading": "the leading series term is far below the rounding error for arguments under 1e-3"
+  },
+  {
+   "line": 117,
+   "edit": "0 -> 1",
+   "reading": "the leading series term is far below the rounding error for arguments under 1e-3"
+  },
+  {
+   "line": 90,
+   "edit": "np.int64 -> np.int32",
+   "reading": "integer width: every value fits in int32 for the sizes the spec allows"
+  },
+  {
+   "line": 64,
+   "edit": "np.floor -> np.ceil",
+   "reading": "any split with trailing zero bits is exact; floor or ceil both give one"
+  },
+  {
+   "line": 142,
+   "edit": "gh < 0 -> gh <= 0",
+   "reading": "when the gap is exactly 0 its error term is 0 as well"
+  },
+  {
+   "line": 117,
+   "edit": "9 -> 10",
+   "reading": "the leading series term is far below the rounding error for arguments under 1e-3"
+  }
+ ],
+ "knl_online_softmax": [
+  {
+   "line": 48,
+   "edit": "min -> max",
+   "reading": "only adds key tiles that are empty or fully masked"
+  },
+  {
+   "line": 57,
+   "edit": "delete `continue`",
+   "reading": "an empty tile falls through and adds nothing"
+  },
+  {
+   "line": 14,
+   "edit": "if q.shape[3] != k.shape[3] -> if False",
+   "reading": "guard: a later statement raises the same exception or gives the same result, so removing or moving the guard changes nothing a caller sees"
+  },
+  {
+   "line": 17,
+   "edit": "delete `raise ValueError('k and v must share Nk')`",
+   "reading": "guard: a later statement raises the same exception or gives the same result, so removing or moving the guard changes nothing a caller sees"
+  }
+ ],
+ "knl_topk_throughput": [
+  {
+   "line": 38,
+   "edit": "np.int64 -> np.int32",
+   "reading": "integer width: every value fits in int32 for the sizes the spec allows"
+  },
+  {
+   "line": 96,
+   "edit": "min -> max",
+   "reading": "speed only: max disables the partition shortcut and the full sort gives the same answer"
+  },
+  {
+   "line": 22,
+   "edit": "0 -> 1",
+   "reading": "one placeholder entry in an empty index list pairs with nothing"
+  },
+  {
+   "line": 75,
+   "edit": "delete `raise ValueError('queries and corpus must have the same number of columns')`",
+   "reading": "guard: a later statement raises the same exception or gives the same result, so removing or moving the guard changes nothing a caller sees"
+  },
+  {
+   "line": 85,
+   "edit": "1 -> 2",
+   "reading": "placeholder index that is overwritten before it is returned"
+  },
+  {
+   "line": 70,
+   "edit": "queries.ndim != 2 or corpus.ndim != 2 -> queries.ndim != 2 and corpus.ndim != 2",
+   "reading": "guard: a later statement raises the same exception or gives the same result, so removing or moving the guard changes nothing a caller sees"
+  },
+  {
+   "line": 97,
+   "edit": "m < width -> m <= width",
+   "reading": "speed only: without the partition shortcut the full sort gives the same answer"
+  },
+  {
+   "line": 97,
+   "edit": "if m < width -> if False",
+   "reading": "speed only: without the partition shortcut the full sort gives the same answer"
+  },
+  {
+   "line": 22,
+   "edit": "0 -> 1",
+   "reading": "one placeholder entry in an empty index list pairs with nothing"
+  },
+  {
+   "line": 29,
+   "edit": "isinstance(item, (str, bytes)) or not hasattr(item, '__iter__') -> isinstance(item, (str, bytes)) and (not hasattr(item, '__iter__'))",
+   "reading": "guard: a later statement raises the same exception or gives the same result, so removing or moving the guard changes nothing a caller sees"
+  }
+ ],
+ "mlo_grad_accum": [
+  {
+   "line": 30,
+   "edit": "delete `continue`",
+   "reading": "an empty micro-batch adds zero on the general path as well"
+  },
+  {
+   "line": 29,
+   "edit": "if n == 0 -> if False",
+   "reading": "an empty micro-batch adds zero on the general path as well"
+  }
+ ],
+ "mlo_loss_scaling": [
+  {
+   "line": 106,
+   "edit": "if rec is not None and rec.stepped -> if False",
+   "reading": "guard: a later statement raises the same exception or gives the same result, so removing or moving the guard changes nothing a caller sees"
+  },
+  {
+   "line": 20,
+   "edit": "True -> False",
+   "reading": "zip strict flag: the lengths were already checked"
+  },
+  {
+   "line": 104,
+   "edit": "delete `_grads(optimizer)`",
+   "reading": "validation that _unscale performs again before it changes anything"
+  }
+ ],
+ "mlo_lr_schedule": [
+  {
+   "line": 60,
+   "edit": "delete `_validate(b, total_steps, warmup_steps, r, cycles)`",
+   "reading": "guard: the same validation runs again when the factor is computed"
+  },
+  {
+   "line": 77,
+   "edit": "True -> False",
+   "reading": "zip strict flag: the lengths were already checked"
+  },
+  {
+   "line": 55,
+   "edit": "delete `raise ValueError('one min_lr_ratio per param group is required')`",
+   "reading": "guard: a later statement raises the same exception or gives the same result, so removing or moving the guard changes nothing a caller sees"
+  },
+  {
+   "line": 59,
+   "edit": "True -> False",
+   "reading": "zip strict flag: the lengths were already checked"
+  }
+ ],
+ "mlo_resume": [
+  {
+   "line": 195,
+   "edit": "delete `raise ValueError('checkpoint optimizer state does not match this model')`",
+   "reading": "guard: a later statement raises the same exception or gives the same result, so removing or moving the guard changes nothing a caller sees"
+  },
+  {
+   "line": 165,
+   "edit": "len(blob) <= len(MAGIC) + DIGEST -> len(blob) < len(MAGIC) + DIGEST",
+   "reading": "guard: a later statement raises the same exception or gives the same result, so removing or moving the guard changes nothing a caller sees"
+  },
+  {
+   "line": 72,
+   "edit": "1 -> 2",
+   "reading": "cache key meaning no epoch; any negative number will do"
+  },
+  {
+   "line": 194,
+   "edit": "if list(m) != names or list(v) != names -> if False",
+   "reading": "guard: a later statement raises the same exception or gives the same result, so removing or moving the guard changes nothing a caller sees"
+  },
+  {
+   "line": 166,
+   "edit": "delete `raise ValueError('not a checkpoint')`",
+   "reading": "guard: a later statement raises the same exception or gives the same result, so removing or moving the guard changes nothing a caller sees"
+  },
+  {
+   "line": 162,
+   "edit": "delete `raise ValueError(f'unusable checkpoint: {e}') from e`",
+   "reading": "guard: a later statement raises the same exception or gives the same result, so removing or moving the guard changes nothing a caller sees"
+  },
+  {
+   "line": 175,
+   "edit": "True -> False",
+   "reading": "safety only: the blob has passed its digest, so a well formed blob loads the same with weights_only off. Kept on because it is the right default"
+  },
+  {
+   "line": 165,
+   "edit": "not isinstance(blob, (bytes, bytearray)) or len(blob) <= len(MAGIC) + DIGEST -> not isinstance(blob, (bytes, bytearray)) and len(blob) <= len(MAGIC) + DIGEST",
+   "reading": "guard: a later statement raises the same exception or gives the same result, so removing or moving the guard changes nothing a caller sees"
+  },
+  {
+   "line": 210,
+   "edit": "1 -> 2",
+   "reading": "cache key meaning no epoch; any negative number will do"
+  },
+  {
+   "line": 197,
+   "edit": "if m[k].shape != p.shape or v[k].shape != p.shape -> if False",
+   "reading": "guard: a later statement raises the same exception or gives the same result, so removing or moving the guard changes nothing a caller sees"
+  },
+  {
+   "line": 198,
+   "edit": "delete `raise ValueError('checkpoint optimizer state does not match this model')`",
+   "reading": "guard: a later statement raises the same exception or gives the same result, so removing or moving the guard changes nothing a caller sees"
+  },
+  {
+   "line": 180,
+   "edit": "2 -> 3",
+   "reading": "unreachable: the blob has passed its digest and only seeds already in range are ever written"
+  },
+  {
+   "line": 47,
+   "edit": "0 -> 1",
+   "reading": "a warmup of one step scales the first step by min(1, 1/1), which is 1, the same as no warmup"
+  }
+ ],
+ "rag_bm25": [
+  {
+   "line": 58,
+   "edit": "if not k -> if False",
+   "reading": "an empty result is produced by the general path as well"
+  },
+  {
+   "line": 33,
+   "edit": "if not posting -> if False",
+   "reading": "an empty posting list scores nothing on the general path as well"
+  }
+ ],
+ "rag_eval_harness": [
+  {
+   "line": 73,
+   "edit": "1 -> 2",
+   "reading": "the sum of an empty list is 0, so the divisor does not matter"
+  },
+  {
+   "line": 20,
+   "edit": "start < stop -> start <= stop",
+   "reading": "an empty span has no length and adds nothing"
+  },
+  {
+   "line": 48,
+   "edit": "hi <= stop -> hi < stop",
+   "reading": "advancing the other pointer on equal ends visits the same overlaps"
+  }
+ ],
+ "rag_rank_metrics": [
+  {
+   "line": 33,
+   "edit": "True -> False",
+   "reading": "zip strict flag: the lengths were already checked"
+  },
+  {
+   "line": 35,
+   "edit": "0 -> 1",
+   "reading": "the metrics of a query are NaN together, so it does not matter which one is tested"
+  }
+ ]
+}

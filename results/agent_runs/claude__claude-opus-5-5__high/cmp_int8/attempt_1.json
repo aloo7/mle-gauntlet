@@ -1,0 +1,39 @@
+{
+ "task": "cmp_int8",
+ "agent": "claude",
+ "model": "claude-opus-5-5",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 72.6,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "3fca2002cd230a0f",
+ "starter_sha": "35bab43a7c9c756b",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.2631258,
+ "turns": 4,
+ "tokens": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 12250,
+  "cache_read_input_tokens": 35569,
+  "output_tokens": 7899
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 15,
+  "grader_sha": "c9015e85c098aafc"
+ },
+ "solution": "\"\"\"Per-channel symmetric int8 linear layer with integer-only inference.\"\"\"\nimport math\n\nimport numpy as np\n\n_I32_MIN = -(2 ** 31)\n_I32_MAX = 2 ** 31 - 1\n_M_MIN = 2.0 ** -24\n_M_MAX = 2.0 ** 7\n\n\ndef _codes(x, scale):\n    # An overflowing quotient becomes +-inf, which clip saturates correctly.\n    with np.errstate(all=\"ignore\"):\n        q = np.clip(np.rint(np.divide(x, scale)), -127, 127)\n    return np.asarray(q).astype(np.int8)\n\n\ndef quantize_weight(w, axis):\n    w = np.asarray(w, dtype=np.float64)\n    if w.ndim < 2:\n        raise ValueError(\"w must have at least 2 dimensions\")\n    if not -w.ndim <= axis < w.ndim:\n        raise ValueError(\"axis out of range\")\n    axis = int(axis) % w.ndim\n    others = tuple(i for i in range(w.ndim) if i != axis)\n    with np.errstate(all=\"ignore\"):\n        amax = np.max(np.abs(w), axis=others, initial=0.0)\n        scales = amax / 127.0\n    # scale == 0 iff amax is 0, or a subnormal so small that amax / 127 is 0.\n    scales[scales == 0.0] = 1.0\n    shape = [1] * w.ndim\n    shape[axis] = -1 if w.shape[axis] else 0\n    return _codes(w, scales.reshape(shape)), scales\n\n\ndef quantize_activation(x, scale=None):\n    x = np.asarray(x, dtype=np.float64)\n    if scale is None:\n        amax = float(np.max(np.abs(x), initial=0.0))\n        scale = amax / 127.0\n        if scale == 0.0:\n            scale = 1.0\n    else:\n        scale = _positive_scale(scale, \"scale\")\n    return _codes(x, scale), scale\n\n\ndef _positive_scale(s, name):\n    try:\n        s = float(s)\n    except OverflowError:\n        s = math.inf\n    if not (math.isfinite(s) and s > 0.0):\n        raise ValueError(f\"{name} must be positive and finite\")\n    return s\n\n\ndef fixed_point_multiplier(m):\n    try:\n        m = float(m)\n    except OverflowError:\n        m = math.inf\n    if not (_M_MIN <= m < _M_MAX):  # also rejects NaN\n        raise ValueError(\"multiplier must be in [2**-24, 2**7)\")\n    mant, e = math.frexp(m)\n    mult = round(mant * 2.0 ** 31)  # exact product, half to even\n    if mult == 2 ** 31:\n        mult = 2 ** 30\n        e += 1\n    return mult, 31 - e\n\n\ndef qlinear_forward(xq, x_scale, wq, w_scales, bias, y_scale):\n    for name, a in ((\"xq\", xq), (\"wq\", wq)):\n        if not isinstance(a, np.ndarray) or a.dtype != np.int8:\n            raise TypeError(f\"{name} must be an int8 np.ndarray\")\n    if xq.ndim != 2 or wq.ndim != 2:\n        raise ValueError(\"xq and wq must be 2-D\")\n    if xq.shape[1] != wq.shape[1]:\n        raise ValueError(\"xq and wq must have the same K\")\n    M = wq.shape[0]\n    x_scale = _positive_scale(x_scale, \"x_scale\")\n    y_scale = _positive_scale(y_scale, \"y_scale\")\n    w_scales = np.asarray(w_scales, dtype=np.float64)\n    if w_scales.shape != (M,):\n        raise ValueError(\"w_scales must have shape (M,)\")\n    if not np.all(np.isfinite(w_scales)) or not np.all(w_scales > 0.0):\n        raise ValueError(\"w_scales must be positive and finite\")\n    if bias is not None:\n        bias = np.asarray(bias, dtype=np.float64)\n        if bias.shape != (M,):\n            raise ValueError(\"bias must have shape (M,)\")\n        if np.any(np.isnan(bias)):\n            raise ValueError(\"bias must not contain NaN\")\n\n    with np.errstate(all=\"ignore\"):\n        acc_scale = x_scale * w_scales\n        m = acc_scale / y_scale\n    # Raises ValueError for any m out of range, so acc_scale is positive and\n    # finite from here on.\n    pairs = [fixed_point_multiplier(v) for v in m.tolist()]\n    mult = np.array([p[0] for p in pairs], dtype=np.int64)\n    shift = np.array([p[1] for p in pairs], dtype=np.int64)\n\n    # |dot| <= 65536 * 2**14 = 2**30; int64 leaves headroom for adding the\n    # bias, after which the accumulator is saturated to the int32 range.\n    # Integer matmul (no BLAS) is exact and cannot raise FP flags.\n    acc = np.asarray(xq).astype(np.int64) @ np.asarray(wq).astype(np.int64).T\n    if bias is not None:\n        with np.errstate(all=\"ignore\"):\n            bq = np.clip(np.rint(bias / acc_scale), float(_I32_MIN), float(_I32_MAX))\n        acc = acc + bq.astype(np.int64)\n    acc = np.clip(acc, _I32_MIN, _I32_MAX)\n\n    v = acc * mult  # |v| < 2**62\n    half = np.left_shift(np.int64(1), shift - 1)\n    r = np.sign(v) * ((np.abs(v) + half) >> shift)\n    return np.clip(r, -127, 127).astype(np.int8)\n"
+}

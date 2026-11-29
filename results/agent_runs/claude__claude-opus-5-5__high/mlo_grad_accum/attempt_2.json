@@ -1,0 +1,39 @@
+{
+ "task": "mlo_grad_accum",
+ "agent": "claude",
+ "model": "claude-opus-5-5",
+ "effort": "high",
+ "attempt": 2,
+ "wall_seconds": 90.3,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "4957865ea5a12563",
+ "starter_sha": "c847fd3426d444ed",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.2916814,
+ "turns": 3,
+ "tokens": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 12512,
+  "cache_read_input_tokens": 18507,
+  "output_tokens": 9393
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 15,
+  "grader_sha": "83430399962ac8b2"
+ },
+ "solution": "import math\n\nimport torch\nimport torch.nn.functional as F\n\n\ndef _micro_batch(model, x, y, mask, n_total):\n    \"\"\"Forward + backward of one micro-batch; returns its CE sum.\n\n    Kept as a function so that the graph dies on return, before the next forward.\n    \"\"\"\n    logits = model(x)\n    # Selecting first keeps ignored positions out of the softmax altogether.\n    losses = F.cross_entropy(logits[mask], y[mask], reduction=\"none\")\n    if losses.requires_grad:\n        losses.backward(torch.full_like(losses, 1.0 / n_total))\n    return float(losses.detach().double().sum())\n\n\ndef _grad_norm(grads):\n    return math.hypot(*(\n        float(torch.linalg.vector_norm((g.coalesce().values() if g.is_sparse else g).double()))\n        for g in grads\n    ))\n\n\ndef train_step(model, batches, optimizer, max_norm=None, *, ignore_index=-100, l2=0.0):\n    \"\"\"One optimizer step on J = CE_sum / N + l2 * sum(p**2); returns (J, pre-clip grad norm).\"\"\"\n    if max_norm is not None and not max_norm > 0:\n        raise ValueError(f\"max_norm must be None or > 0, got {max_norm}\")\n    if not l2 >= 0:\n        raise ValueError(f\"l2 must be >= 0, got {l2}\")\n\n    # N is needed before the first backward; only the (x, y, mask) tensors are kept.\n    data = [(x, y, y != ignore_index) for x, y in batches]\n    counts = [int(mask.sum()) for _, _, mask in data]\n    n_total = sum(counts)\n\n    model.train()\n    params = list(model.parameters())\n    optimizer.zero_grad(set_to_none=True)\n    for p in params:  # also those the optimizer does not own\n        p.grad = None\n\n    ce_sum = 0.0\n    with torch.enable_grad():\n        for (x, y, mask), count in zip(data, counts):\n            if count:  # nothing labelled: contributes exactly zero\n                ce_sum += _micro_batch(model, x, y, mask, n_total)\n    loss = ce_sum / n_total if n_total else 0.0\n\n    with torch.no_grad():\n        if l2 > 0:\n            sq_sum = 0.0\n            for p in params:\n                if not p.requires_grad:\n                    continue\n                sq_sum += float(p.detach().double().square().sum())\n                if p.grad is None:\n                    p.grad = p.detach() * (2.0 * l2)\n                else:\n                    if p.grad.is_sparse:\n                        p.grad = p.grad.to_dense()\n                    p.grad.add_(p.detach(), alpha=2.0 * l2)\n            loss += float(l2) * sq_sum\n\n        grads = [p.grad for p in params if p.grad is not None]\n        norm = _grad_norm(grads)\n        if max_norm is not None:\n            coef = float(max_norm) / (norm + 1e-6)\n            if coef < 1:\n                for g in grads:\n                    g.mul_(coef)\n\n        before = [(p, p.grad, None if p.grad is None else p.grad.clone()) for p in params]\n\n    optimizer.step()\n\n    # The caller must see what step() consumed, even if step() altered or cleared .grad.\n    for p, g, copy in before:\n        if g is None:\n            p.grad = None\n        elif p.grad is not g or g.is_sparse or not torch.equal(g, copy):\n            p.grad = copy\n    return float(loss), norm\n"
+}

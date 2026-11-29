@@ -1,0 +1,40 @@
+cmp_gptq                      clean
+    warning unstated-tolerance        tolerance 1e-12 (grader line 168) does not appear in TASK.md
+    warning unstated-tolerance        tolerance 1e-09 (grader line 167) does not appear in TASK.md
+cmp_int8                      clean
+    warning tolerance-saturated       dequantised_output_tracks_float: the reference uses 99% of the allowed error
+cmp_lora                      clean
+dat_inr_converge              clean
+dat_leakage                   clean
+dat_minhash                   clean
+evl_calibration               clean
+evl_judge_agreement           clean
+evl_pass_at_k                 clean
+inf_kv_cache                  clean
+inf_paged_kv                  clean
+inf_sampling                  clean
+inf_spec_decode               clean
+knl_ce_memory                 clean
+knl_fp8_cast                  clean
+knl_logsumexp                 clean
+    warning unstated-tolerance        tolerance 1e-15 (grader line 59) does not appear in TASK.md
+    warning unstated-tolerance        tolerance 1e-13 (grader line 90) does not appear in TASK.md
+    warning unstated-tolerance        tolerance 1e-06 (grader line 108) does not appear in TASK.md
+knl_online_softmax            clean
+    warning unstated-tolerance        tolerance 1e-15 (grader line 92) does not appear in TASK.md
+knl_topk_throughput           clean
+knl_triton_softmax            clean
+mlo_grad_accum                clean
+mlo_loss_scaling              clean
+    warning unstated-tolerance        tolerance 1e-12 (grader line 405) does not appear in TASK.md
+    warning unstated-tolerance        tolerance 1e-09 (grader line 844) does not appear in TASK.md
+    warning unstated-tolerance        tolerance 1e-08 (grader line 838) does not appear in TASK.md
+    warning unstated-tolerance        tolerance 1e-07 (grader line 844) does not appear in TASK.md
+    warning unstated-tolerance        tolerance 2e-06 (grader line 677) does not appear in TASK.md
+mlo_lr_schedule               clean
+mlo_resume                    clean
+    warning unstated-tolerance        tolerance 1e-12 (grader line 231) does not appear in TASK.md
+rag_bm25                      clean
+rag_eval_harness              clean
+rag_rank_metrics              clean
+0 of 26 tasks flagged with at least one error

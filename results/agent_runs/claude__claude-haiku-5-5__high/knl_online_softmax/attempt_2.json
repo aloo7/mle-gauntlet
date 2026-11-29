@@ -1,0 +1,39 @@
+{
+ "task": "knl_online_softmax",
+ "agent": "claude",
+ "model": "claude-haiku-5-5",
+ "effort": "high",
+ "attempt": 2,
+ "wall_seconds": 112.2,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "4fbfb05bc63113fb",
+ "starter_sha": "41d8875d41eaeb6c",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.01615153,
+ "turns": 6,
+ "tokens": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 23331,
+  "cache_read_input_tokens": 102163,
+  "output_tokens": 20925
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 13,
+  "grader_sha": "93f464236b94bed4"
+ },
+ "solution": "import math\n\nimport numpy as np\n\n_NEG_INF = -np.inf\n\n\ndef _is_int(x):\n    return isinstance(x, (int, np.integer)) and not isinstance(x, (bool, np.bool_))\n\n\ndef tiled_attention(\n    q: np.ndarray,\n    k: np.ndarray,\n    v: np.ndarray,\n    block_q: int,\n    block_k: int,\n    causal: bool = False,\n    key_padding_mask: np.ndarray | None = None,\n    scale: float | None = None,\n) -> np.ndarray:\n    \"\"\"FlashAttention-style tiled softmax attention (online softmax).\n\n    Query blocks of ``block_q`` rows are processed against key blocks of\n    ``block_k`` columns; only (block_q x block_k) score tiles are ever built.\n    Running row maxima, denominators and numerators are rescaled whenever the\n    maximum changes between key tiles.\n    \"\"\"\n    # ---- argument validation -------------------------------------------\n    for name, x in ((\"q\", q), (\"k\", k), (\"v\", v)):\n        if not isinstance(x, np.ndarray):\n            raise ValueError(f\"{name} must be a numpy.ndarray\")\n        if x.ndim != 4:\n            raise ValueError(f\"{name} must be 4-D (B, H, N, D)\")\n\n    B, H, Nq, D = q.shape\n    if k.shape[0] != B or v.shape[0] != B:\n        raise ValueError(\"B differs between q, k and v\")\n    if k.shape[1] != H or v.shape[1] != H:\n        raise ValueError(\"H differs between q, k and v\")\n    if k.shape[3] != D:\n        raise ValueError(\"D differs between q and k\")\n    Nk = k.shape[2]\n    if v.shape[2] != Nk:\n        raise ValueError(\"Nk differs between k and v\")\n    Dv = v.shape[3]\n\n    dtype = q.dtype\n    if not ((dtype == np.float32 or dtype == np.float64)\n            and k.dtype == dtype and v.dtype == dtype):\n        raise TypeError(\"q, k, v must share one dtype, float32 or float64\")\n\n    if not _is_int(block_q) or block_q < 1:\n        raise ValueError(\"block_q must be an integer >= 1\")\n    if not _is_int(block_k) or block_k < 1:\n        raise ValueError(\"block_k must be an integer >= 1\")\n    block_q = int(block_q)\n    block_k = int(block_k)\n\n    pm = None\n    if key_padding_mask is not None:\n        if not isinstance(key_padding_mask, np.ndarray):\n            raise ValueError(\"key_padding_mask must be a numpy.ndarray\")\n        if key_padding_mask.shape != (B, Nk):\n            raise ValueError(\"key_padding_mask must have shape (B, Nk)\")\n        if key_padding_mask.dtype != np.bool_:\n            raise ValueError(\"key_padding_mask must be bool\")\n        pm = key_padding_mask\n\n    if scale is None:\n        scale = 1.0 / math.sqrt(D) if D > 0 else 1.0\n    else:\n        scale = float(scale)\n\n    # ---- computation (float64 internally; inputs are never modified) ----\n    qf = q.astype(np.float64, copy=False)\n    kf = k.astype(np.float64, copy=False)\n    vf = v.astype(np.float64, copy=False)\n\n    out = np.zeros((B, H, Nq, Dv), dtype=dtype)\n    if Nq == 0:\n        return out\n\n    off = Nk - Nq  # causal alignment: query i sees keys j <= i + off\n\n    for qs in range(0, Nq, block_q):\n        qe = min(qs + block_q, Nq)\n        nq = qe - qs\n        qb = qf[:, :, qs:qe, :]\n\n        m = np.full((B, H, nq), _NEG_INF)      # running row max\n        l = np.zeros((B, H, nq))               # running denominator\n        acc = np.zeros((B, H, nq, Dv))         # running numerator\n\n        # Key positions beyond qe - 1 + off are never visible to this block.\n        k_end = min(Nk, qe + off) if causal else Nk\n        ii = np.arange(qs, qe)[:, None]\n\n        for ks in range(0, max(k_end, 0), block_k):\n            ke = min(ks + block_k, k_end)\n            nk = ke - ks\n\n            allowed = None\n            if causal:\n                jj = np.arange(ks, ke)[None, :]\n                allowed = (jj <= ii + off)[None, None]          # (1,1,nq,nk)\n            pmt = None\n            if pm is not None:\n                pmt = pm[:, ks:ke]                              # (B, nk)\n                if not pmt.any():\n                    continue                                    # whole tile masked\n                p4 = pmt[:, None, None, :]                      # (B,1,1,nk)\n                allowed = p4 if allowed is None else (allowed & p4)\n            if allowed is not None and not allowed.any():\n                continue\n\n            kb = kf[:, :, ks:ke, :]\n            vb = vf[:, :, ks:ke, :]\n            if pmt is not None:\n                # Padding positions may hold NaN/inf: replace before any arithmetic.\n                padm = pmt[:, None, :, None]                    # (B,1,nk,1)\n                kb = np.where(padm, kb, 0.0)\n                vb = np.where(padm, vb, 0.0)\n\n            s = np.matmul(qb, kb.transpose(0, 1, 3, 2)) * scale  # (B,H,nq,nk)\n            if allowed is not None:\n                s = np.where(allowed, s, _NEG_INF)\n\n            tile_max = s.max(axis=-1)\n            m_new = np.maximum(m, tile_max)\n            # Rows with no allowed key so far keep m = -inf; use 0 as a safe\n            # reference so that exp() never sees -inf - -inf.\n            m_safe = np.where(m_new == _NEG_INF, 0.0, m_new)\n            alpha = np.exp(m - m_safe)                          # 0 where m = -inf\n            p = np.exp(s - m_safe[..., None])                   # <= 1, 0 where masked\n\n            l = alpha * l + p.sum(axis=-1)\n            acc = alpha[..., None] * acc + np.matmul(p, vb)\n            m = m_new\n\n        # l == 0 exactly when a row has no allowed key; its acc is then 0.\n        l_safe = np.where(l > 0, l, 1.0)\n        out[:, :, qs:qe, :] = acc / l_safe[..., None]\n\n    return out\n"
+}

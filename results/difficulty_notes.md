@@ -1,8 +1,8 @@
 ## What these numbers say
 
-The suite set out to be hard for frontier agents. Measured on Claude Opus 5.5 at high effort it is not: see the first table. The label "calibration: easy" is applied by the script to every task where all attempts passed, and no task was dropped, reworded or tightened after its result was known in order to change that label. Grader fixes made after the first measurements closed holes, so every stored solution was graded again with the final graders (`python -m gauntlet agent-eval --regrade`).
+The suite set out to be hard for frontier agents. Measured on two Claude models at high effort it is not: Opus 5.5 passed every attempt, and Haiku 5.5, a far smaller model, failed on one task only. See the tables. The label "calibration: easy" is applied by the script to every task where all attempts passed, and no task was dropped, reworded or tightened after its result was known in order to change that label. Grader fixes made after the first measurements closed holes, so every stored solution was graded again with the final graders (`python -m gauntlet agent-eval --regrade`).
 
-With two or three attempts a task, a perfect score still leaves a wide interval, and the tables print it. Read the suite total, not one row.
+With one to three attempts a task, a perfect score still leaves a wide interval, and the tables print it. Read the suite total, not one row.
 
 ## Why the agent passes
 
@@ -15,9 +15,11 @@ With two or three attempts a task, a perfect score still leaves a wide interval,
 
 ## Failed checks
 
-One attempt was first recorded as a failure: `knl_ce_memory`, third attempt, `memory_budget`. The cause was a time limit in the grader that the specification never stated. The grader was corrected, every saved solution was graded again, and the attempt passes ([CASE_STUDIES.md](../CASE_STUDIES.md), story 6).
+Two attempts failed, both Haiku 5.5 on `dat_inr_converge`. Both broke the order that R5 states (negative markers are validated before ranges and choices): inputs such as `-Rs -5 or 6` and `--5 to 6` were reported as ambiguous and are syntax errors. The second also accepted a tuple where R6 requires a plain list. Both solutions were read against `TASK.md`, and the grader is right. This is the one task in the suite whose difficulty is precedence between rules, not a single rule, which fits the last section.
 
-The "checks failed" column is empty when no attempt failed. It is not hidden and it is not evidence that the checks are idle: each check fails at least one planted bug or the starter (`MUTATION_REPORT.md`).
+One more attempt, by Opus 5.5, was first recorded as a failure: `knl_ce_memory`, third attempt, `memory_budget`. The cause was a time limit in the grader that the specification never stated. The grader was corrected, every saved solution was graded again, and the attempt passes ([CASE_STUDIES.md](../CASE_STUDIES.md), story 6).
+
+An empty "checks failed" column means that no attempt failed. It is not evidence that the checks are idle: each check fails at least one planted bug or the starter (`MUTATION_REPORT.md`).
 
 ## What would make a task hard for this agent
 
@@ -29,4 +31,4 @@ This is a judgement drawn from the transcripts, not a measurement.
 
 ## What was excluded
 
-Attempts that failed for infrastructure reasons (exhausted credits, service errors) and attempts made against an earlier version of a task's specification or starter are kept on disk under another name or marked invalid, and are in no table. Codex covers part of the suite with one attempt each because it ran out of credits, so its rows are not comparable with the others.
+Attempts that failed for infrastructure reasons (exhausted credits, service errors) and attempts made against an earlier version of a task's specification or starter are kept on disk under another name or marked invalid, and are in no table. Codex covers part of the suite with one attempt each because it ran out of credits, so its rows are not comparable with the others. Haiku 5.5 was stopped after two attempts on most tasks and one on two tasks when the project's usage budget ended: the decision to stop did not look at results, and every attempt that finished is counted. The sentence about imports in the agent prompt was added before the Haiku run, so the Opus and Codex attempts predate it. None of their solutions is refused by the screen.

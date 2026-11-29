@@ -1,0 +1,39 @@
+{
+ "task": "evl_judge_agreement",
+ "agent": "claude",
+ "model": "claude-opus-5-5",
+ "effort": "high",
+ "attempt": 3,
+ "wall_seconds": 74.4,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "a1f18b10b1f7123d",
+ "starter_sha": "4e85ebb99d618d59",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.21170319999999998,
+ "turns": 4,
+ "tokens": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 9107,
+  "cache_read_input_tokens": 29976,
+  "output_tokens": 6641
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 10,
+  "grader_sha": "8f3329cc7d3b9e03"
+ },
+ "solution": "\"\"\"Cohen's kappa (nominal / quadratic ordinal) and paired position-swap statistics.\"\"\"\n\nfrom collections import Counter\nfrom math import sqrt\nfrom typing import Sequence\n\n_Z = 1.959963984540054\n_EXACT_LIMIT = 4096\n_BITS = 256\n\n\ndef _ints(xs, lo, hi, what):\n    out = []\n    for x in xs:\n        if not lo <= x <= hi or x != int(x):\n            raise ValueError(f\"{what} {x!r} is not an integer in [{lo}, {hi}]\")\n        out.append(int(x))\n    return out\n\n\ndef _check_lengths(a, b):\n    if len(a) != len(b):\n        raise ValueError(\"sequences must have equal length\")\n    if len(a) == 0:\n        raise ValueError(\"sequences must be non-empty\")\n\n\ndef cohen_kappa(a: Sequence[int], b: Sequence[int], levels: int, *,\n                weighted: bool = False) -> float:\n    _check_lengths(a, b)\n    if levels <= 0:\n        raise ValueError(\"levels must be positive\")\n    a = _ints(a, 0, levels - 1, \"label\")\n    b = _ints(b, 0, levels - 1, \"label\")\n    n = len(a)\n    # Integer totals: observed mean = obs / n, expected mean = exp / n**2.\n    if weighted:\n        obs = sum((x - y) ** 2 for x, y in zip(a, b))\n        exp = (n * (sum(x * x for x in a) + sum(y * y for y in b))\n               - 2 * sum(a) * sum(b))\n    else:\n        obs = sum(x != y for x, y in zip(a, b))\n        ca, cb = Counter(a), Counter(b)\n        exp = n * n - sum(c * cb[k] for k, c in ca.items())\n    if exp == 0:\n        return 1.0\n    return (exp - n * obs) / exp\n\n\ndef _binom_two_sided(f, s):\n    n, k = f + s, min(f, s)\n    if n - 2 * k <= 1:  # the doubled tail already covers everything\n        return 1.0\n    # int / int is correctly rounded, also for subnormal results.\n    if n <= _EXACT_LIMIT:\n        total = term = 1\n        for i in range(1, k + 1):\n            term = term * (n - i + 1) // i\n            total += term\n        return min(1.0, total / (1 << (n - 1)))\n    # Large n: C(n, k) as a >= 256-bit mantissa times 2**exponent (relative\n    # error below n * 2**-255), times the tail sum relative to its last term.\n    coef, exponent = 1 << _BITS, -_BITS\n    for i in range(1, k + 1):\n        coef = coef * (n - i + 1) // i\n        if coef.bit_length() > 2 * _BITS:\n            coef >>= _BITS\n            exponent += _BITS\n    total = term = 1 << _BITS\n    for i in range(k, 0, -1):\n        term = term * i // (n - i + 1)\n        if not term:\n            break\n        total += term\n    return min(1.0, coef * total / (1 << (n - 1 + _BITS - exponent)))\n\n\ndef swap_test(ab: Sequence[int], ba: Sequence[int]) -> tuple[\n    tuple[int, int, int, int, int, int], float, float, float, float\n]:\n    _check_lengths(ab, ba)\n    ab = _ints(ab, -1, 1, \"verdict\")\n    ba = _ints(ba, -1, 1, \"verdict\")\n    n = len(ab)\n    pairs = Counter(zip(ab, ba))\n    a_both, b_both, ties = pairs[1, -1], pairs[-1, 1], pairs[0, 0]\n    first, second = pairs[1, 1], pairs[-1, -1]\n    one_tie = n - a_both - b_both - ties - first - second\n    counts = (a_both, b_both, ties, one_tie, first, second)\n\n    # Per-example A credit is (2 + ab - ba) / 4.\n    w = (2 * n + sum(ab) - sum(ba)) / (4 * n)\n    z2 = _Z * _Z\n    denom = 1 + z2 / n\n    center = (w + z2 / (2 * n)) / denom\n    radius = _Z * sqrt((w * (1 - w) + z2 / (4 * n)) / n) / denom\n    # The exact bounds lie in [0, 1]; clamping only removes rounding residue.\n    low, high = max(0.0, center - radius), min(1.0, center + radius)\n    return counts, w, low, high, _binom_two_sided(first, second)\n"
+}

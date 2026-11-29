@@ -1,0 +1,39 @@
+{
+ "task": "evl_pass_at_k",
+ "agent": "claude",
+ "model": "claude-haiku-5-5",
+ "effort": "high",
+ "attempt": 2,
+ "wall_seconds": 94.7,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "ed4391b36dd5d1d8",
+ "starter_sha": "353c9f77b024d5dc",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.0143817,
+ "turns": 9,
+ "tokens": {
+  "input_tokens": 18,
+  "cache_creation_input_tokens": 20043,
+  "cache_read_input_tokens": 154880,
+  "output_tokens": 17645
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 10,
+  "grader_sha": "6c48974dcba5c0a5"
+ },
+ "solution": "\"\"\"Unbiased pass@k, mean aggregation, and paired bootstrap inference.\"\"\"\n\nimport math\nimport numbers\nfrom decimal import Decimal, localcontext\n\nimport numpy as np\n\n_MAX_N = 1_000_000\n# Upper bound on elements materialised per rng.integers call (memory guard).\n_CHUNK_ELEMENTS = 20_000_000\n\n\ndef _as_int(x, name):\n    \"\"\"Return x as a Python int, rejecting bools, floats, and non-integers.\"\"\"\n    if isinstance(x, (bool, np.bool_)) or not isinstance(x, numbers.Integral):\n        raise ValueError(f\"{name} must be an integer, got {x!r}\")\n    return int(x)\n\n\ndef _check_count_triple(n, c, k):\n    n = _as_int(n, \"n\")\n    c = _as_int(c, \"c\")\n    k = _as_int(k, \"k\")\n    if not 0 <= n <= _MAX_N:\n        raise ValueError(f\"n must be in [0, {_MAX_N}], got {n}\")\n    if not 0 <= c <= n:\n        raise ValueError(f\"c must be in [0, n], got c={c}, n={n}\")\n    if not 0 <= k <= n:\n        raise ValueError(f\"k must be in [0, n], got k={k}, n={n}\")\n    return n, c, k\n\n\ndef _check_pair(pair):\n    pair = tuple(pair)\n    if len(pair) != 2:\n        raise ValueError(f\"each problem must be (attempts, correct), got {pair!r}\")\n    return pair\n\n\ndef pass_at_k(n: int, c: int, k: int) -> float:\n    n, c, k = _check_count_triple(n, c, k)\n    if c == 0 or k == 0:\n        return 0.0\n    if k > n - c:\n        return 1.0\n    # ratio = C(n-c, k) / C(n, k), computed as a product of min(k, c) factors\n    # in high-precision decimal arithmetic so the result is accurate to well\n    # below 1e-12 even for n near 1e6.\n    with localcontext() as ctx:\n        ctx.prec = 60\n        ratio = Decimal(1)\n        if c <= k:\n            # prod_{i=0}^{c-1} (n-k-i)/(n-i)\n            for i in range(c):\n                ratio = ratio * (n - k - i) / (n - i)\n        else:\n            # prod_{i=0}^{k-1} (n-c-i)/(n-i)\n            for i in range(k):\n                ratio = ratio * (n - c - i) / (n - i)\n        result = float(1 - ratio)\n    return result\n\n\ndef _problem_scores(problems, k):\n    \"\"\"Validate every pair and return per-problem pass@k scores.\"\"\"\n    if isinstance(problems, (str, bytes)):\n        raise ValueError(\"problems must be a sequence of (attempts, correct) pairs\")\n    pairs = [_check_pair(p) for p in problems]\n    if not pairs:\n        raise ValueError(\"problem sequence must not be empty\")\n    return [pass_at_k(n, c, k) for n, c in pairs]\n\n\ndef mean_pass_at_k(problems, k: int) -> float:\n    scores = _problem_scores(problems, k)\n    return math.fsum(scores) / len(scores)\n\n\ndef _validate_replicates(replicates):\n    B = _as_int(replicates, \"replicates\")\n    if B <= 0:\n        raise ValueError(f\"replicates must be a positive integer, got {B}\")\n    return B\n\n\ndef _validate_confidence(confidence):\n    if isinstance(confidence, (bool, np.bool_)):\n        raise ValueError(\"confidence must be a real number in (0, 1)\")\n    try:\n        conf = float(confidence)\n    except (TypeError, ValueError):\n        raise ValueError(\"confidence must be a real number in (0, 1)\")\n    if not (0.0 < conf < 1.0):  # also rejects NaN\n        raise ValueError(f\"confidence must be in (0, 1), got {confidence!r}\")\n    return conf\n\n\ndef _validate_seed(seed):\n    if isinstance(seed, (str, bytes)):\n        raise ValueError(\"seed must be a nonnegative integer or a nonempty sequence of them\")\n    if isinstance(seed, numbers.Integral) or isinstance(seed, (bool, np.bool_)):\n        s = _as_int(seed, \"seed\")\n        if s < 0:\n            raise ValueError(f\"seed must be nonnegative, got {s}\")\n        return s\n    try:\n        items = list(seed)\n    except TypeError:\n        raise ValueError(\"seed must be a nonnegative integer or a nonempty sequence of them\")\n    if not items:\n        raise ValueError(\"seed sequence must not be empty\")\n    out = []\n    for item in items:\n        s = _as_int(item, \"seed element\")\n        if s < 0:\n            raise ValueError(f\"seed elements must be nonnegative, got {s}\")\n        out.append(s)\n    return out\n\n\ndef _quantile(sorted_vals, q):\n    \"\"\"Linear-interpolation quantile at index (B-1)*q of sorted values.\"\"\"\n    B = len(sorted_vals)\n    pos = (B - 1) * q\n    lo = int(math.floor(pos))\n    hi = min(lo + 1, B - 1)\n    frac = pos - lo\n    return float(sorted_vals[lo] + (sorted_vals[hi] - sorted_vals[lo]) * frac)\n\n\ndef paired_bootstrap(a, b, k: int, *, seed, replicates: int = 2000,\n                     confidence: float = 0.95):\n    a_list = list(a) if not isinstance(a, (str, bytes)) else a\n    b_list = list(b) if not isinstance(b, (str, bytes)) else b\n    if len(a_list) != len(b_list):\n        raise ValueError(\"paired sequences must have equal length\")\n    scores_a = _problem_scores(a_list, k)\n    scores_b = _problem_scores(b_list, k)\n    B = _validate_replicates(replicates)\n    conf = _validate_confidence(confidence)\n    seed_val = _validate_seed(seed)\n\n    sa = np.asarray(scores_a, dtype=np.float64)\n    sb = np.asarray(scores_b, dtype=np.float64)\n    m = sa.shape[0]\n\n    d = math.fsum(scores_a) / m - math.fsum(scores_b) / m\n    diffs = sa - sb\n\n    rng = np.random.default_rng(seed_val)\n    rows_per_chunk = max(1, _CHUNK_ELEMENTS // m)\n    means = np.empty(B, dtype=np.float64)\n    done = 0\n    while done < B:\n        rows = min(rows_per_chunk, B - done)\n        idx = rng.integers(0, m, size=(rows, m))\n        means[done:done + rows] = diffs[idx].mean(axis=1)\n        done += rows\n\n    boot = np.sort(means)\n\n    q = (1.0 - conf) / 2.0\n    low = _quantile(boot, q)\n    high = _quantile(boot, 1.0 - q)\n\n    centered = boot - d\n    count = int(np.count_nonzero(np.abs(centered) + 1e-12 >= abs(d)))\n    p = (1 + count) / (B + 1)\n\n    return (float(d), float(low), float(high), float(p))\n"
+}

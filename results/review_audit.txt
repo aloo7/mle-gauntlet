@@ -1,27 +1,28 @@
 rev_flaky_reservoir           FLAWED
-    error   unseeded-randomness     line 20: np.random.default_rng() without a seed
-    error   reference-fails         reference fails (last_item_rate: rate 0.345)
-    error   dead-check              dead check right_size (fails no mutant and not the starter)
-    error   flaky-check             last_item_rate on reference: pass, pass, pass, pass, fail in 5 runs
-    error   flaky-check             last_item_rate on off_by_one: fail, fail, pass, pass, fail in 5 runs
+    error   unseeded-randomness       line 20: np.random.default_rng() without a seed
+    error   dead-check                dead check right_size (fails no mutant and not the starter)
+    error   seed-sweep                reference: last_item_rate fails for seed offsets 4 of 1 to 9
+    error   seed-sweep                random_keys: last_item_rate fails for seed offsets 8, 9 of 1 to 9
+    error   flaky-check               last_item_rate on reference: pass, pass, fail, pass, pass in 5 runs
+    error   flaky-check               last_item_rate on off_by_one: pass, pass, pass, pass, fail in 5 runs
 rev_hidden_requirement        FLAWED
-    error   spec-mismatch           the grader uses `drop_last` (line 30) and TASK.md never mentions it
-    error   spec-mismatch           the grader requires ValueError (line 36) and TASK.md never mentions it
-    error   correct-solution-fails  alternate stdlib_random fails (drops_the_last_batch: TypeError: batches() got an unexpected keyword argument 'drop_last')
-    error   seed-sweep              stdlib_random: drops_the_last_batch fails for seed offsets 1, 2, 3, 4, 5, 6, 7, 8, 9 of 1 to 9
+    error   spec-mismatch             the grader uses `drop_last` (line 30) and TASK.md never mentions it
+    error   spec-mismatch             the grader requires ValueError (line 36) and TASK.md never mentions it
+    error   correct-solution-fails    alternate stdlib_random fails (drops_the_last_batch: TypeError: batches() got an unexpected keyword argument 'drop_last')
+    error   seed-sweep                stdlib_random: drops_the_last_batch fails for seed offsets 1, 2, 3, 4, 5, 6, 7, 8, 9 of 1 to 9
 rev_loose_top_p               FLAWED
-    error   surviving-mutant        mutant drops_crossing_token survives
-    error   surviving-mutant        mutant keeps_everything survives
-    error   surviving-mutant        mutant threshold_not_cumulative survives
-    error   dead-check              dead check keeps_the_best_token (fails no mutant and not the starter)
+    error   surviving-mutant          mutant drops_crossing_token survives
+    error   surviving-mutant          mutant keeps_everything survives
+    error   surviving-mutant          mutant threshold_not_cumulative survives
+    error   dead-check                dead check keeps_the_best_token (fails no mutant and not the starter)
 rev_tight_variance            FLAWED
-    error   tolerance-below-precisionline 15: rtol 1e-16 is within a few ulp of float64
-    error   correct-solution-fails  alternate fsum fails (matches_numpy: value: 1 of 1 entries out of tolerance, worst: got np.float64(3.4186547008109933), expected np.float64(3.4186547008109924), error 8.882e-16 > 3.419e-16)
-    error   correct-solution-fails  alternate welford fails (matches_numpy: value: 1 of 1 entries out of tolerance, worst: got np.float64(3.6954592691204913), expected np.float64(3.695459269120491), error 4.441e-16 > 3.695e-16)
-    error   dead-check              dead check one_sample (fails no mutant and not the starter)
-    error   seed-sweep              fsum: matches_numpy fails for seed offsets 1, 2, 3, 5, 6, 7, 8, 9 of 1 to 9
-    error   seed-sweep              welford: matches_numpy fails for seed offsets 1, 2, 3, 4, 5, 6, 7, 8, 9 of 1 to 9
+    error   tolerance-below-precision line 15: rtol 1e-16 is within a few ulp of float64
+    error   correct-solution-fails    alternate fsum fails (matches_numpy: value: 1 of 1 entries out of tolerance, worst: got np.float64(3.4186547008109933), expected np.float64(3.4186547008109924), error 8.882e-16 > 3.419e-16)
+    error   correct-solution-fails    alternate welford fails (matches_numpy: value: 1 of 1 entries out of tolerance, worst: got np.float64(3.6954592691204913), expected np.float64(3.695459269120491), error 4.441e-16 > 3.695e-16)
+    error   dead-check                dead check one_sample (fails no mutant and not the starter)
+    error   seed-sweep                fsum: matches_numpy fails for seed offsets 1, 2, 3, 5, 6, 7, 8, 9 of 1 to 9
+    error   seed-sweep                welford: matches_numpy fails for seed offsets 1, 2, 3, 4, 5, 6, 7, 8, 9 of 1 to 9
 rev_wrong_reference           FLAWED
-    error   seed-sweep              reference: five_bins fails for seed offsets 1, 5, 6, 9 of 1 to 9
-    error   seed-sweep              reference: random_data fails for seed offsets 9 of 1 to 9
+    error   seed-sweep                reference: five_bins fails for seed offsets 1, 5, 6, 9 of 1 to 9
+    error   seed-sweep                reference: random_data fails for seed offsets 9 of 1 to 9
 5 of 5 tasks flagged with at least one error

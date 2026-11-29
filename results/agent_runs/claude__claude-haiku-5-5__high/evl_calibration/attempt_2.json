@@ -1,0 +1,39 @@
+{
+ "task": "evl_calibration",
+ "agent": "claude",
+ "model": "claude-haiku-5-5",
+ "effort": "high",
+ "attempt": 2,
+ "wall_seconds": 116.0,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "600bb54871877858",
+ "starter_sha": "682697b3499a9ae7",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.015830999999999998,
+ "turns": 7,
+ "tokens": {
+  "input_tokens": 14,
+  "cache_creation_input_tokens": 22494,
+  "cache_read_input_tokens": 121330,
+  "output_tokens": 20235
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 12,
+  "grader_sha": "74f9fab7c886fdfe"
+ },
+ "solution": "\"\"\"Calibration error (ECE) and bounded temperature scaling.\n\nece(): top-label or classwise expected calibration error with width or\nmass binning.  fit_temperature(): minimise mean NLL over T in [0.05, 20]\nby root-finding the (convex) gradient in the inverse temperature beta = 1/T.\n\"\"\"\n\nimport numpy as np\n\n_T_MIN = 0.05\n_T_MAX = 20.0\n_LOGIT_LIMIT = 1e6\n\n\n# ---------------------------------------------------------------------------\n# validation helpers\n# ---------------------------------------------------------------------------\n\ndef _as_matrix(x, name):\n    try:\n        arr = np.asarray(x, dtype=np.float64)\n    except (TypeError, ValueError) as exc:\n        raise ValueError(f\"{name} must be a numeric matrix\") from exc\n    if arr.ndim != 2:\n        raise ValueError(f\"{name} must be a 2-D matrix\")\n    if arr.size == 0:\n        raise ValueError(f\"{name} must not be empty\")\n    if not np.all(np.isfinite(arr)):\n        raise ValueError(f\"{name} must contain only finite entries\")\n    return arr\n\n\ndef _as_labels(labels, n, k):\n    arr = np.asarray(labels)\n    if arr.ndim != 1:\n        raise ValueError(\"labels must be a 1-D array\")\n    if arr.shape[0] != n:\n        raise ValueError(\"labels length must match the number of rows\")\n    if arr.dtype.kind not in \"iu\":\n        raise ValueError(\"labels must be an integer array\")\n    if arr.size and (arr.min() < 0 or arr.max() >= k):\n        raise ValueError(\"label out of range\")\n    return arr.astype(np.intp)\n\n\ndef _check_bins(bins):\n    if isinstance(bins, (bool, np.bool_)) or not isinstance(bins, (int, np.integer)):\n        raise ValueError(\"bins must be a positive integer\")\n    if bins <= 0:\n        raise ValueError(\"bins must be a positive integer\")\n    return int(bins)\n\n\n# ---------------------------------------------------------------------------\n# ECE\n# ---------------------------------------------------------------------------\n\ndef _binned_gap(conf, target, bins, binning):\n    \"\"\"sum over bins of |sum(target - conf)|, divided by the number of examples.\"\"\"\n    n = conf.size\n    if binning == \"width\":\n        edges = np.array([j / bins for j in range(1, bins)], dtype=np.float64)\n        idx = np.searchsorted(edges, conf, side=\"left\").astype(np.intp)\n    else:\n        order = np.argsort(conf, kind=\"stable\")\n        sc = conf[order]\n        brk = np.flatnonzero(sc[1:] != sc[:-1]) + 1\n        starts = np.concatenate((np.array([0], dtype=np.intp), brk.astype(np.intp)))\n        ends = np.concatenate((brk.astype(np.intp), np.array([n], dtype=np.intp)))\n        group_bin = (bins * (starts + ends)) // (2 * n)\n        idx = np.empty(n, dtype=np.intp)\n        idx[order] = np.repeat(group_bin, ends - starts)\n    sums = np.bincount(idx, weights=target - conf, minlength=bins)\n    return float(np.abs(sums).sum() / n)\n\n\ndef ece(probabilities, labels, bins=15, *, binning=\"width\", classwise=False):\n    P = _as_matrix(probabilities, \"probabilities\")\n    n, k = P.shape\n    y = _as_labels(labels, n, k)\n    bins = _check_bins(bins)\n    if binning not in (\"width\", \"mass\"):\n        raise ValueError(\"binning must be 'width' or 'mass'\")\n    if np.any(P < 0.0) or np.any(P > 1.0):\n        raise ValueError(\"probabilities must lie in [0, 1]\")\n    if np.any(np.abs(P.sum(axis=1) - 1.0) > 1e-6):\n        raise ValueError(\"each probability row must sum to one\")\n\n    if classwise:\n        vals = [\n            _binned_gap(P[:, c].copy(), (y == c).astype(np.float64), bins, binning)\n            for c in range(k)\n        ]\n        return float(np.sum(vals) / k)\n\n    pred = P.argmax(axis=1)  # first maximal index => lowest class on ties\n    conf = P[np.arange(n), pred]\n    target = (pred == y).astype(np.float64)\n    return _binned_gap(conf, target, bins, binning)\n\n\n# ---------------------------------------------------------------------------\n# temperature scaling\n# ---------------------------------------------------------------------------\n\ndef _evaluate(beta, zc, y, rows):\n    \"\"\"Mean NLL, its derivative in beta, and the curvature, at inverse temperature beta.\n\n    zc is row-centred (row maximum is zero), so every scaled logit is <= 0 and\n    the exponentials cannot overflow.\n    \"\"\"\n    a = beta * zc\n    clipped = np.maximum(a, -700.0)\n    w = np.where(a < -700.0, 0.0, np.exp(clipped))\n    s = w.sum(axis=1)\n    p = w / s[:, None]\n    log_s = np.log(s)\n    a_y = a[rows, y]\n    loss = float(np.mean(log_s - a_y))\n    m1 = (p * zc).sum(axis=1)\n    m2 = (p * zc * zc).sum(axis=1)\n    zy = zc[rows, y]\n    grad = float(np.mean(m1 - zy))\n    curv = float(np.mean(m2 - m1 * m1))\n    return loss, grad, curv\n\n\ndef fit_temperature(logits, labels):\n    Z = _as_matrix(logits, \"logits\")\n    n, k = Z.shape\n    y = _as_labels(labels, n, k)\n    if np.max(np.abs(Z)) > _LOGIT_LIMIT:\n        raise ValueError(\"logit magnitude must not exceed 1e6\")\n    if np.all(Z.max(axis=1) == Z.min(axis=1)):\n        return 1.0\n\n    with np.errstate(under=\"ignore\"):\n        zc = Z - Z.max(axis=1, keepdims=True)\n        rows = np.arange(n)\n\n        # The NLL is convex in beta = 1/T, so its gradient is nondecreasing.\n        beta_lo = 1.0 / _T_MAX  # T = 20\n        beta_hi = 1.0 / _T_MIN  # T = 0.05\n        _, g_lo, _ = _evaluate(beta_lo, zc, y, rows)\n        if g_lo >= 0.0:\n            return _T_MAX  # minimum at the upper temperature boundary\n        _, g_hi, _ = _evaluate(beta_hi, zc, y, rows)\n        if g_hi <= 0.0:\n            return _T_MIN  # minimum at the lower temperature boundary\n\n        lo, hi = beta_lo, beta_hi\n        beta = 1.0\n        for _ in range(300):\n            if not (lo < beta < hi):\n                beta = 0.5 * (lo + hi)\n            _, g, h = _evaluate(beta, zc, y, rows)\n            if g == 0.0:\n                break\n            if g > 0.0:\n                hi = beta\n            else:\n                lo = beta\n            if hi - lo <= 4e-16 * hi:\n                beta = 0.5 * (lo + hi)\n                break\n            if h > 0.0:\n                nb = beta - g / h\n            else:\n                nb = 0.5 * (lo + hi)\n            if not (lo < nb < hi):\n                nb = 0.5 * (lo + hi)\n            if abs(nb - beta) <= 1e-15 * beta:\n                beta = nb\n                break\n            beta = nb\n\n    return float(1.0 / beta)\n"
+}

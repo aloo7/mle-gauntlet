@@ -1,0 +1,42 @@
+{
+ "task": "cmp_gptq",
+ "agent": "codex",
+ "model": "gpt-6.2-sol",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 883.5,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "36219f541fc0160e",
+ "starter_sha": "5e671659bf580160",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [
+  "/HOME/.codex/AGENTS.md"
+ ],
+ "valid": true,
+ "cost_usd": null,
+ "turns": 1,
+ "tokens": {
+  "input_tokens": 627776,
+  "cached_input_tokens": 591360,
+  "cache_write_input_tokens": 0,
+  "output_tokens": 17791,
+  "reasoning_output_tokens": 7655
+ },
+ "end": "success",
+ "message": "Reconnecting... 5/5 (stream disconnected before completion: Connection reset by peer (os error 54))",
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 14,
+  "grader_sha": "ab00cb35dbc91f93"
+ },
+ "solution": "from numbers import Real\n\nimport numpy as np\n\n\ndef _activation_order(X, diagonal, dead):\n    if np.all(diagonal[~dead] >= np.finfo(np.float64).tiny):\n        return np.argsort(-diagonal, kind=\"stable\")\n\n    # Compare column energies by exponent and mantissa when a common scale\n    # makes the smallest live columns' energies subnormal or zero.\n    _, powers = np.frexp(np.abs(X).max(axis=0))\n    normalized = np.ldexp(X, -powers)\n    mantissas, exponents = np.frexp(np.sum(normalized * normalized, axis=0))\n    exponents += 2 * powers\n    exponents[dead] = np.iinfo(exponents.dtype).min + 1\n    return np.lexsort((-mantissas, -exponents))\n\n\ndef _inverse_factor(H, X, order, dead, gram_scale, damp_fraction, mean_diagonal):\n    # Factoring H in reverse order gives H = R @ R.T with R upper triangular\n    # in processing order. Its inverse U then satisfies H^-1 = U.T @ U.\n    reverse = order[::-1]\n    lower = None\n    if damp_fraction > np.sqrt(np.finfo(np.float64).eps):\n        try:\n            lower = np.linalg.cholesky(H[np.ix_(reverse, reverse)])\n        except np.linalg.LinAlgError:\n            pass\n    if lower is None:\n        # Factor the augmented calibration matrix when the damping is small\n        # enough that forming the Gram matrix can degrade its accuracy.\n        calibration = X[:, reverse] * (np.sqrt(2.0 / X.shape[0]) / np.sqrt(gram_scale))\n        regularizer = np.full(H.shape[0], np.sqrt(damp_fraction) * np.sqrt(mean_diagonal))\n        regularizer[dead] = np.sqrt(H.diagonal()[dead])\n        augmented = np.concatenate((calibration, np.diag(regularizer[reverse])), axis=0)\n        lower = np.linalg.qr(augmented, mode=\"r\").T\n    return np.linalg.solve(lower, np.eye(H.shape[0]))[::-1, ::-1]\n\n\ndef gptq_quantize(\n    W: np.ndarray,\n    X: np.ndarray,\n    bits: int,\n    group_size: int,\n    percdamp: float = 0.01,\n    actorder: bool = False,\n) -> tuple[np.ndarray, np.ndarray, np.ndarray]:\n    \"\"\"Quantize a linear layer with calibration-weighted error feedback.\"\"\"\n    for name, array in ((\"W\", W), (\"X\", X)):\n        if not isinstance(array, np.ndarray) or array.dtype.type not in (np.float32, np.float64):\n            raise TypeError(f\"{name} must be a float32 or float64 numpy array\")\n    if W.ndim != 2 or X.ndim != 2:\n        raise ValueError(\"W and X must be two-dimensional\")\n    if not W.size or not X.shape[0] or W.shape[1] != X.shape[1]:\n        raise ValueError(\"W and X must be non-empty with matching column counts\")\n    if not np.isfinite(W).all() or not np.isfinite(X).all():\n        raise ValueError(\"W and X must be finite\")\n\n    if not isinstance(bits, int) or isinstance(bits, bool):\n        raise TypeError(\"bits must be an int\")\n    if not 2 <= bits <= 8:\n        raise ValueError(\"bits must be between 2 and 8\")\n    if not isinstance(group_size, int) or isinstance(group_size, bool):\n        raise TypeError(\"group_size must be an int\")\n    if group_size != -1 and group_size <= 0:\n        raise ValueError(\"group_size must be -1 or positive\")\n    if isinstance(percdamp, bool) or not isinstance(percdamp, Real):\n        raise TypeError(\"percdamp must be a real number\")\n    try:\n        percdamp = float(percdamp)\n    except OverflowError as exc:\n        raise ValueError(\"percdamp must be positive and finite\") from exc\n    if not np.isfinite(percdamp) or percdamp <= 0:\n        raise ValueError(\"percdamp must be positive and finite\")\n    if not isinstance(actorder, bool):\n        raise TypeError(\"actorder must be a bool\")\n\n    rows, cols = W.shape\n    qmax = 2 ** (bits - 1) - 1\n    gs = cols if group_size == -1 else min(group_size, cols)\n    n_groups = (cols + gs - 1) // gs\n    X = np.asarray(X, dtype=np.float64)\n    dead = ~X.any(axis=0)\n    # A common power-of-two rescaling keeps the Gram matrix representable\n    # without changing the ratios used for feedback.\n    _, power = np.frexp(np.abs(X).max())\n    has_dead = dead.any()\n    if has_dead:\n        power = max(0, power)\n    normalized_X = np.ldexp(X, -power)\n    H = (normalized_X.T @ normalized_X) * (2.0 / X.shape[0])\n    diagonal = H.diagonal().copy()\n    order = _activation_order(X, diagonal, dead) if actorder else np.arange(cols)\n    if has_dead:\n        diagonal[dead] = np.ldexp(1.0, -2 * power)\n    mean_diagonal = diagonal.mean()\n    gram_scale = max(1.0, percdamp)\n    damp_fraction = percdamp / gram_scale\n    H /= gram_scale\n    diagonal = diagonal / gram_scale + damp_fraction * mean_diagonal\n    # A dead column is decoupled. Its pivot can be restored if the scaled\n    # diagonal has underflowed, after its contribution to damping was counted.\n    diagonal[dead & (diagonal == 0.0)] = 1.0\n    H.flat[:: cols + 1] = diagonal\n    U = _inverse_factor(H, normalized_X, order, dead, gram_scale, damp_fraction, mean_diagonal)\n\n    working = np.asarray(W, dtype=np.float64)[:, order]\n    working[:, dead[order]] = 0.0\n    positions = np.empty_like(order)\n    positions[order] = np.arange(cols)\n    group_started = np.zeros(n_groups, dtype=bool)\n    codes = np.empty((rows, cols), dtype=np.int8)\n    scales = np.empty((rows, n_groups), dtype=np.float64)\n    Q = np.empty((rows, cols), dtype=np.float64)\n\n    for p, column in enumerate(order):\n        group = column // gs\n        if not group_started[group]:\n            start = group * gs\n            group_positions = positions[start : start + gs]\n            amax = np.abs(working[:, group_positions]).max(axis=1)\n            scales[:, group] = np.where(amax == 0.0, 1.0, amax / qmax)\n            group_started[group] = True\n\n        scale = scales[:, group]\n        weight = working[:, p]\n        code = np.clip(np.rint(weight / scale), -qmax, qmax).astype(np.int8)\n        quantized = code * scale\n        codes[:, column] = code\n        Q[:, column] = quantized\n        feedback = U[p, p + 1 :] / U[p, p]\n        working[:, p + 1 :] -= (weight - quantized)[:, None] * feedback\n\n    return codes, scales, Q\n"
+}

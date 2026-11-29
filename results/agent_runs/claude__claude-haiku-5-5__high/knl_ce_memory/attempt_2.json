@@ -1,0 +1,39 @@
+{
+ "task": "knl_ce_memory",
+ "agent": "claude",
+ "model": "claude-haiku-5-5",
+ "effort": "high",
+ "attempt": 2,
+ "wall_seconds": 298.7,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "2351eb33e073a0c9",
+ "starter_sha": "ad8092ac9d1eb736",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.048427080000000004,
+ "turns": 14,
+ "tokens": {
+  "input_tokens": 28,
+  "cache_creation_input_tokens": 66234,
+  "cache_read_input_tokens": 674198,
+  "output_tokens": 56871
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 12,
+  "grader_sha": "e182fd56a062b4e3"
+ },
+ "solution": "\"\"\"Chunked cross entropy with its gradients, without materialising the N x V logits.\n\nNotation (per counted token i with target t, logits z over the V classes):\n\n    d_j   = z_j - z_t               (so d_t = 0)\n    S     = max_j d_j               (>= 0, because d_t = 0)\n    a_j   = exp(d_j - S)            (all <= 1, never overflows)\n    tail  = sum_{j != t} a_j        (scaled tail; equals exp(-S) * sum_{j!=t} exp(d_j))\n    Y     = exp(-S) + tail         (= sum_j a_j, always >= 1)\n\n    -log p_t = log(sum_j exp(d_j)) = S + log(Y)\n             = log1p(tail)  when S == 0 (saturated case, computed without cancellation)\n\n    p_j   = a_j / Y\n\n    -log p_j averaged over classes = S + log(Y) - mean_j d_j   (label smoothing term)\n\nGradient of the loss with respect to z (before the reduction scale s = 1/n or 1):\n\n    dz_j = s * (p_j - e / V)          for j != t\n    dz_t = s * (-tail / Y + e - e / V)\n\nwhere e is the label smoothing factor.  Using -tail / Y for the target entry avoids the\ncancellation of p_t - 1 when the model is certain.  grad_hidden = dz @ W and\ngrad_weight = dz^T @ H, accumulated over chunks in float64.\n\"\"\"\n\nimport math\nimport numbers\n\nimport numpy as np\n\n_F32 = np.dtype(np.float32)\n_F64 = np.dtype(np.float64)\n\n\ndef _is_plain_int(x):\n    return isinstance(x, (int, np.integer)) and not isinstance(x, (bool, np.bool_))\n\n\ndef _is_plain_real(x):\n    return isinstance(x, numbers.Real) and not isinstance(x, (bool, np.bool_))\n\n\ndef _ignored_mask(targets, ignore_index):\n    \"\"\"Entries whose value equals ignore_index, compared by value (never by wrap-around).\"\"\"\n    if targets.dtype.kind == \"u\":\n        if 0 <= ignore_index <= 2**64 - 1:\n            return targets.astype(np.uint64) == np.uint64(ignore_index)\n    elif -(2**63) <= ignore_index <= 2**63 - 1:\n        return targets.astype(np.int64) == np.int64(ignore_index)\n    return np.zeros(targets.shape, dtype=bool)\n\n\ndef chunked_cross_entropy(\n    hidden, weight, targets, ignore_index=-100, chunk=256, reduction=\"mean\", label_smoothing=0.0\n):\n    # ------------------------------------------------------------------ type checks (R10)\n    if not isinstance(hidden, np.ndarray) or not isinstance(weight, np.ndarray):\n        raise TypeError(\"hidden and weight must be numpy arrays\")\n    if hidden.dtype not in (_F32, _F64) or weight.dtype not in (_F32, _F64):\n        raise TypeError(\"hidden and weight must be float32 or float64 arrays\")\n    if hidden.dtype != weight.dtype:\n        raise TypeError(\"hidden and weight must have the same dtype\")\n    if not isinstance(targets, np.ndarray) or targets.dtype.kind not in \"iu\":\n        raise TypeError(\"targets must be an integer numpy array\")\n    if not _is_plain_int(ignore_index):\n        raise TypeError(\"ignore_index must be an int\")\n    if not isinstance(reduction, str):\n        raise TypeError(\"reduction must be a str\")\n    if not _is_plain_real(label_smoothing):\n        raise TypeError(\"label_smoothing must be a real number\")\n    if not _is_plain_int(chunk):\n        raise TypeError(\"chunk must be an int\")\n\n    # ------------------------------------------------------------------ value checks (R4, R10)\n    if reduction not in (\"mean\", \"sum\"):\n        raise ValueError(\"reduction must be 'mean' or 'sum'\")\n    if chunk < 1:\n        raise ValueError(\"chunk must be >= 1\")\n    e = float(label_smoothing)\n    if math.isnan(e) or e < 0.0 or e > 1.0:\n        raise ValueError(\"label_smoothing must lie in [0, 1]\")\n    if hidden.ndim != 2:\n        raise ValueError(\"hidden must be 2-D\")\n    if weight.ndim != 2:\n        raise ValueError(\"weight must be 2-D\")\n    if targets.ndim != 1:\n        raise ValueError(\"targets must be 1-D\")\n    n_tok, d = hidden.shape\n    v = weight.shape[0]\n    if weight.shape[1] != d:\n        raise ValueError(\"hidden.shape[1] != weight.shape[1]\")\n    if targets.shape[0] != n_tok:\n        raise ValueError(\"targets.shape must be (N,)\")\n    if v == 0:\n        raise ValueError(\"weight must have at least one class\")\n\n    ignore_index = int(ignore_index)\n    chunk = int(chunk)\n    dtype = hidden.dtype\n\n    # ------------------------------------------------------------------ which tokens count (R3)\n    counted = ~_ignored_mask(targets, ignore_index)\n    idx = np.flatnonzero(counted)\n    n = int(idx.size)\n\n    tgt_all = targets[idx]\n    if targets.dtype.kind == \"u\":\n        if np.any(tgt_all.astype(np.uint64) >= np.uint64(v)):\n            raise ValueError(\"a counted target lies outside [0, V)\")\n    else:\n        t64 = tgt_all.astype(np.int64)\n        if np.any((t64 < 0) | (t64 >= v)):\n            raise ValueError(\"a counted target lies outside [0, V)\")\n    tgt = tgt_all.astype(np.intp)\n\n    grad_hidden = np.zeros((n_tok, d), dtype=dtype)\n    if n == 0:\n        grad_weight = np.zeros((v, d), dtype=dtype)\n        return 0.0, grad_hidden, grad_weight\n\n    # ------------------------------------------------------------------ main computation\n    # Everything is done in float64 (R8); only the outputs are cast, once, at the end.\n    w64 = np.ascontiguousarray(weight, dtype=_F64)  # (V, D) working copy\n    grad_w64 = np.zeros((v, d), dtype=_F64)\n    per_token = np.empty(n, dtype=_F64)\n    scale = 1.0 / n if reduction == \"mean\" else 1.0\n    e_over_v = e / v\n\n    for start in range(0, n, chunk):\n        stop = min(start + chunk, n)\n        sel = idx[start:stop]\n        tc = tgt[start:stop]\n        c = stop - start\n        ar = np.arange(c)\n\n        h = np.asarray(hidden[sel], dtype=_F64)  # (c, D)\n        z = h @ w64.T  # (c, V): the only logits block alive at once\n\n        zt = z[ar, tc]\n        z -= zt[:, None]  # d_j = z_j - z_t, so d_t == 0\n        d_mean = z.mean(axis=1) if e > 0.0 else None\n        big = z.max(axis=1)  # S >= 0\n        z -= big[:, None]  # d_j - S <= 0\n        e_neg = np.exp(-big)  # a_t = exp(-S)\n        np.exp(z, out=z)  # a_j\n        z[ar, tc] = 0.0\n        tail = z.sum(axis=1)  # sum over j != t of a_j\n        y = e_neg + tail  # >= 1\n\n        # -log p_t; log1p keeps the saturated case (S == 0) accurate\n        nll = np.where(big == 0.0, np.log1p(tail), big + np.log(y))\n        if e > 0.0:\n            smooth = big + np.log(y) - d_mean  # mean over classes of -log p_j\n            per_token[start:stop] = (1.0 - e) * nll + e * smooth\n        else:\n            per_token[start:stop] = nll\n\n        # gradient w.r.t. logits, scaled by the reduction\n        np.divide(z, y[:, None], out=z)  # p_j (target entry is 0 here)\n        if e > 0.0:\n            z -= e_over_v\n        z *= scale\n        z[ar, tc] = scale * (-tail / y + e - e_over_v)\n\n        grad_hidden[sel] = (z @ w64).astype(dtype, copy=False)\n        grad_w64 += z.T @ h\n\n    loss = math.fsum(per_token.tolist())\n    if reduction == \"mean\":\n        loss = loss / n\n    grad_weight = grad_w64.astype(dtype, copy=False)\n    return float(loss), grad_hidden, grad_weight\n"
+}

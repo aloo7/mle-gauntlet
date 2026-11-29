@@ -1,0 +1,566 @@
+{
+ "cmp_gptq": {
+  "graded": 60,
+  "killed": 57,
+  "survivors": [
+   {
+    "line": 17,
+    "edit": "delete `raise ValueError('X needs at least one sample')`"
+   },
+   {
+    "line": 26,
+    "edit": "1 -> 2"
+   },
+   {
+    "line": 56,
+    "edit": "np.int64 -> np.int32"
+   }
+  ]
+ },
+ "cmp_int8": {
+  "graded": 60,
+  "killed": 52,
+  "survivors": [
+   {
+    "line": 28,
+    "edit": "1 -> 2"
+   },
+   {
+    "line": 75,
+    "edit": "np.int64 -> np.int32"
+   },
+   {
+    "line": 80,
+    "edit": "np.int64 -> np.int32"
+   },
+   {
+    "line": 88,
+    "edit": "np.int64 -> np.int32"
+   },
+   {
+    "line": 80,
+    "edit": "np.int64 -> np.int32"
+   },
+   {
+    "line": 68,
+    "edit": "np.isfinite(sw).all() and (sw > 0).all() -> np.isfinite(sw).all() or (sw > 0).all()"
+   },
+   {
+    "line": 8,
+    "edit": "2 ** 31 - 1 -> 2 ** 31 + 1"
+   },
+   {
+    "line": 68,
+    "edit": "sw > 0 -> sw >= 0"
+   }
+  ]
+ },
+ "cmp_lora": {
+  "graded": 60,
+  "killed": 56,
+  "survivors": [
+   {
+    "line": 54,
+    "edit": "torch.randn(r, self.base.in_features) / math.sqrt(self.base.in_features) -> torch.randn(r, self.base.in_features) * math.sqrt(self.base.in_features)"
+   },
+   {
+    "line": 116,
+    "edit": "self.p > 0.0 -> self.p >= 0.0"
+   },
+   {
+    "line": 46,
+    "edit": "delete `raise TypeError('r must be an int')`"
+   },
+   {
+    "line": 129,
+    "edit": "delete `super()._load_from_state_dict(state_dict, prefix, *args, **kwargs)`"
+   }
+  ]
+ },
+ "dat_inr_converge": {
+  "graded": 60,
+  "killed": 60,
+  "survivors": []
+ },
+ "dat_leakage": {
+  "graded": 60,
+  "killed": 55,
+  "survivors": [
+   {
+    "line": 90,
+    "edit": "True -> False"
+   },
+   {
+    "line": 68,
+    "edit": "sorted -> list"
+   },
+   {
+    "line": 101,
+    "edit": "2 -> 3"
+   },
+   {
+    "line": 23,
+    "edit": "True -> False"
+   },
+   {
+    "line": 101,
+    "edit": "1 -> 2"
+   }
+  ]
+ },
+ "dat_minhash": {
+  "graded": 60,
+  "killed": 51,
+  "survivors": [
+   {
+    "line": 173,
+    "edit": "sorted -> list"
+   },
+   {
+    "line": 201,
+    "edit": "delete `size[ru] += size[rv]`"
+   },
+   {
+    "line": 93,
+    "edit": "False -> True"
+   },
+   {
+    "line": 62,
+    "edit": "s >= _P -> s > _P"
+   },
+   {
+    "line": 215,
+    "edit": "delete `raise ValueError(f'{name} must be an int >= {low}')`"
+   },
+   {
+    "line": 81,
+    "edit": "if h.ndim != 1 or h.dtype.kind not in 'iu' -> if False"
+   },
+   {
+    "line": 171,
+    "edit": "ends - starts > 1 -> ends - starts >= 1"
+   },
+   {
+    "line": 33,
+    "edit": "if not isinstance(text, str) -> if False"
+   },
+   {
+    "line": 18,
+    "edit": "2048 -> 2049"
+   }
+  ]
+ },
+ "evl_calibration": {
+  "graded": 60,
+  "killed": 56,
+  "survivors": [
+   {
+    "line": 70,
+    "edit": "if large == upper -> if False"
+   },
+   {
+    "line": 30,
+    "edit": "np.abs(data.sum(axis=1) - 1) > 1e-06 -> np.abs(data.sum(axis=1) - 1) >= 1e-06"
+   },
+   {
+    "line": 57,
+    "edit": "mass.sum -> mass.mean"
+   },
+   {
+    "line": 57,
+    "edit": "((mass * gaps).sum(axis=1) / mass.sum(axis=1)).sum -> ((mass * gaps).sum(axis=1) / mass.sum(axis=1)).mean"
+   }
+  ]
+ },
+ "evl_judge_agreement": {
+  "graded": 60,
+  "killed": 59,
+  "survivors": [
+   {
+    "line": 13,
+    "edit": "True -> False"
+   }
+  ]
+ },
+ "evl_pass_at_k": {
+  "graded": 54,
+  "killed": 52,
+  "survivors": [
+   {
+    "line": 29,
+    "edit": "True -> False"
+   },
+   {
+    "line": 14,
+    "edit": "sorted -> list"
+   }
+  ]
+ },
+ "inf_kv_cache": {
+  "graded": 60,
+  "killed": 55,
+  "survivors": [
+   {
+    "line": 35,
+    "edit": "torch.float64 -> torch.float32"
+   },
+   {
+    "line": 109,
+    "edit": "if self.state is None -> if False"
+   },
+   {
+    "line": 74,
+    "edit": "if x.shape[2] != self.d -> if False"
+   },
+   {
+    "line": 119,
+    "edit": "if n == 0 -> if False"
+   },
+   {
+    "line": 13,
+    "edit": "0 -> 1"
+   }
+  ]
+ },
+ "inf_paged_kv": {
+  "graded": 60,
+  "killed": 59,
+  "survivors": [
+   {
+    "line": 42,
+    "edit": "if seq_id not in self._seqs -> if False"
+   }
+  ]
+ },
+ "inf_sampling": {
+  "graded": 60,
+  "killed": 57,
+  "survivors": [
+   {
+    "line": 88,
+    "edit": "min_p > 0 -> min_p >= 0"
+   },
+   {
+    "line": 36,
+    "edit": "delete `raise ValueError('logits must be 2-D')`"
+   },
+   {
+    "line": 53,
+    "edit": "np.int64 -> np.int32"
+   }
+  ]
+ },
+ "inf_spec_decode": {
+  "graded": 36,
+  "killed": 36,
+  "survivors": []
+ },
+ "knl_ce_memory": {
+  "graded": 60,
+  "killed": 54,
+  "survivors": [
+   {
+    "line": 95,
+    "edit": "0 -> 1"
+   },
+   {
+    "line": 39,
+    "edit": "if weight.shape[0] == 0 -> if False"
+   },
+   {
+    "line": 123,
+    "edit": "False -> True"
+   },
+   {
+    "line": 83,
+    "edit": "False -> True"
+   },
+   {
+    "line": 40,
+    "edit": "delete `raise ValueError('the vocabulary is empty')`"
+   },
+   {
+    "line": 66,
+    "edit": "np.int64 -> np.int32"
+   }
+  ]
+ },
+ "knl_fp8_cast": {
+  "graded": 60,
+  "killed": 56,
+  "survivors": [
+   {
+    "line": 45,
+    "edit": "0 -> 1"
+   },
+   {
+    "line": 44,
+    "edit": "biased > 0 -> biased >= 0"
+   },
+   {
+    "line": 44,
+    "edit": "0 -> 1"
+   },
+   {
+    "line": 12,
+    "edit": "np.float64 -> np.float32"
+   }
+  ]
+ },
+ "knl_logsumexp": {
+  "graded": 60,
+  "killed": 54,
+  "survivors": [
+   {
+    "line": 117,
+    "edit": "9 -> 10"
+   },
+   {
+    "line": 117,
+    "edit": "0 -> 1"
+   },
+   {
+    "line": 90,
+    "edit": "np.int64 -> np.int32"
+   },
+   {
+    "line": 64,
+    "edit": "np.floor -> np.ceil"
+   },
+   {
+    "line": 142,
+    "edit": "gh < 0 -> gh <= 0"
+   },
+   {
+    "line": 117,
+    "edit": "9 -> 10"
+   }
+  ]
+ },
+ "knl_online_softmax": {
+  "graded": 60,
+  "killed": 56,
+  "survivors": [
+   {
+    "line": 48,
+    "edit": "min -> max"
+   },
+   {
+    "line": 57,
+    "edit": "delete `continue`"
+   },
+   {
+    "line": 14,
+    "edit": "if q.shape[3] != k.shape[3] -> if False"
+   },
+   {
+    "line": 17,
+    "edit": "delete `raise ValueError('k and v must share Nk')`"
+   }
+  ]
+ },
+ "knl_topk_throughput": {
+  "graded": 60,
+  "killed": 50,
+  "survivors": [
+   {
+    "line": 38,
+    "edit": "np.int64 -> np.int32"
+   },
+   {
+    "line": 96,
+    "edit": "min -> max"
+   },
+   {
+    "line": 22,
+    "edit": "0 -> 1"
+   },
+   {
+    "line": 75,
+    "edit": "delete `raise ValueError('queries and corpus must have the same number of columns')`"
+   },
+   {
+    "line": 85,
+    "edit": "1 -> 2"
+   },
+   {
+    "line": 70,
+    "edit": "queries.ndim != 2 or corpus.ndim != 2 -> queries.ndim != 2 and corpus.ndim != 2"
+   },
+   {
+    "line": 97,
+    "edit": "m < width -> m <= width"
+   },
+   {
+    "line": 97,
+    "edit": "if m < width -> if False"
+   },
+   {
+    "line": 22,
+    "edit": "0 -> 1"
+   },
+   {
+    "line": 29,
+    "edit": "isinstance(item, (str, bytes)) or not hasattr(item, '__iter__') -> isinstance(item, (str, bytes)) and (not hasattr(item, '__iter__'))"
+   }
+  ]
+ },
+ "mlo_grad_accum": {
+  "graded": 60,
+  "killed": 58,
+  "survivors": [
+   {
+    "line": 30,
+    "edit": "delete `continue`"
+   },
+   {
+    "line": 29,
+    "edit": "if n == 0 -> if False"
+   }
+  ]
+ },
+ "mlo_loss_scaling": {
+  "graded": 60,
+  "killed": 57,
+  "survivors": [
+   {
+    "line": 106,
+    "edit": "if rec is not None and rec.stepped -> if False"
+   },
+   {
+    "line": 20,
+    "edit": "True -> False"
+   },
+   {
+    "line": 104,
+    "edit": "delete `_grads(optimizer)`"
+   }
+  ]
+ },
+ "mlo_lr_schedule": {
+  "graded": 60,
+  "killed": 56,
+  "survivors": [
+   {
+    "line": 60,
+    "edit": "delete `_validate(b, total_steps, warmup_steps, r, cycles)`"
+   },
+   {
+    "line": 77,
+    "edit": "True -> False"
+   },
+   {
+    "line": 55,
+    "edit": "delete `raise ValueError('one min_lr_ratio per param group is required')`"
+   },
+   {
+    "line": 59,
+    "edit": "True -> False"
+   }
+  ]
+ },
+ "mlo_resume": {
+  "graded": 60,
+  "killed": 47,
+  "survivors": [
+   {
+    "line": 195,
+    "edit": "delete `raise ValueError('checkpoint optimizer state does not match this model')`"
+   },
+   {
+    "line": 165,
+    "edit": "len(blob) <= len(MAGIC) + DIGEST -> len(blob) < len(MAGIC) + DIGEST"
+   },
+   {
+    "line": 72,
+    "edit": "1 -> 2"
+   },
+   {
+    "line": 194,
+    "edit": "if list(m) != names or list(v) != names -> if False"
+   },
+   {
+    "line": 166,
+    "edit": "delete `raise ValueError('not a checkpoint')`"
+   },
+   {
+    "line": 162,
+    "edit": "delete `raise ValueError(f'unusable checkpoint: {e}') from e`"
+   },
+   {
+    "line": 175,
+    "edit": "True -> False"
+   },
+   {
+    "line": 165,
+    "edit": "not isinstance(blob, (bytes, bytearray)) or len(blob) <= len(MAGIC) + DIGEST -> not isinstance(blob, (bytes, bytearray)) and len(blob) <= len(MAGIC) + DIGEST"
+   },
+   {
+    "line": 210,
+    "edit": "1 -> 2"
+   },
+   {
+    "line": 197,
+    "edit": "if m[k].shape != p.shape or v[k].shape != p.shape -> if False"
+   },
+   {
+    "line": 198,
+    "edit": "delete `raise ValueError('checkpoint optimizer state does not match this model')`"
+   },
+   {
+    "line": 180,
+    "edit": "2 -> 3"
+   },
+   {
+    "line": 47,
+    "edit": "0 -> 1"
+   }
+  ]
+ },
+ "rag_bm25": {
+  "graded": 54,
+  "killed": 52,
+  "survivors": [
+   {
+    "line": 58,
+    "edit": "if not k -> if False"
+   },
+   {
+    "line": 33,
+    "edit": "if not posting -> if False"
+   }
+  ]
+ },
+ "rag_eval_harness": {
+  "graded": 60,
+  "killed": 57,
+  "survivors": [
+   {
+    "line": 73,
+    "edit": "1 -> 2"
+   },
+   {
+    "line": 20,
+    "edit": "start < stop -> start <= stop"
+   },
+   {
+    "line": 48,
+    "edit": "hi <= stop -> hi < stop"
+   }
+  ]
+ },
+ "rag_rank_metrics": {
+  "graded": 60,
+  "killed": 58,
+  "survivors": [
+   {
+    "line": 33,
+    "edit": "True -> False"
+   },
+   {
+    "line": 35,
+    "edit": "0 -> 1"
+   }
+  ]
+ }
+}

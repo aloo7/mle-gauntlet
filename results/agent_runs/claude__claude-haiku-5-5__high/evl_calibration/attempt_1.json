@@ -1,0 +1,39 @@
+{
+ "task": "evl_calibration",
+ "agent": "claude",
+ "model": "claude-haiku-5-5",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 89.3,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "600bb54871877858",
+ "starter_sha": "682697b3499a9ae7",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.0139967,
+ "turns": 6,
+ "tokens": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 20729,
+  "cache_read_input_tokens": 91670,
+  "output_tokens": 17866
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 12,
+  "grader_sha": "74f9fab7c886fdfe"
+ },
+ "solution": "\"\"\"Calibration error (top-label / classwise, width / mass binning) and\nbounded temperature scaling.\n\nOnly NumPy and the standard library are used.\n\"\"\"\n\nimport numpy as np\n\n\n# ---------------------------------------------------------------------------\n# validation helpers\n# ---------------------------------------------------------------------------\n\ndef _as_matrix(x, name):\n    \"\"\"Return a finite, non-empty 2-D float64 array or raise ValueError.\"\"\"\n    try:\n        a = np.asarray(x)\n    except Exception as exc:  # pragma: no cover - defensive\n        raise ValueError(f\"{name} could not be converted to an array\") from exc\n    if a.ndim != 2:\n        raise ValueError(f\"{name} must be a 2-D matrix, got ndim={a.ndim}\")\n    if a.size == 0:\n        raise ValueError(f\"{name} must be non-empty\")\n    if not (np.issubdtype(a.dtype, np.floating) or np.issubdtype(a.dtype, np.integer)):\n        raise ValueError(f\"{name} must be numeric\")\n    a = a.astype(np.float64)\n    if not np.all(np.isfinite(a)):\n        raise ValueError(f\"{name} contains nonfinite entries\")\n    return a\n\n\ndef _as_labels(labels, n, k):\n    \"\"\"Return integer labels of length n with values in [0, k).\"\"\"\n    y = np.asarray(labels)\n    if y.ndim != 1:\n        raise ValueError(\"labels must be a 1-D array\")\n    if y.shape[0] != n:\n        raise ValueError(\"label length does not match number of rows\")\n    if np.issubdtype(y.dtype, np.integer):\n        yi = y.astype(np.int64)\n    elif np.issubdtype(y.dtype, np.floating):\n        if not np.all(np.isfinite(y)):\n            raise ValueError(\"labels contain nonfinite values\")\n        if not np.all(np.floor(y) == y):\n            raise ValueError(\"labels must be integers\")\n        yi = y.astype(np.int64)\n    else:\n        raise ValueError(\"labels must be an integer array\")\n    if np.any(yi < 0) or np.any(yi >= k):\n        raise ValueError(\"label out of range for the number of classes\")\n    return yi\n\n\n# ---------------------------------------------------------------------------\n# calibration error\n# ---------------------------------------------------------------------------\n\ndef _check_bins(bins):\n    if isinstance(bins, (bool, np.bool_)) or not isinstance(bins, (int, np.integer)):\n        raise ValueError(\"bins must be a positive integer\")\n    if bins <= 0:\n        raise ValueError(\"bins must be a positive integer\")\n    return int(bins)\n\n\ndef _ece_core(conf, target, bins, binning):\n    \"\"\"Binned |sum(target - conf)| summed over bins, divided by N.\n\n    conf and target are 1-D float64 arrays of equal length N >= 1.\n    \"\"\"\n    n = conf.shape[0]\n    if binning == \"width\":\n        edges = np.array([j / bins for j in range(1, bins)], dtype=np.float64)\n        # searchsorted(side='left') counts edges strictly below conf, so a\n        # confidence equal to an edge falls into the bin below it.\n        idx = np.searchsorted(edges, conf, side=\"left\").astype(np.int64)\n        idx = np.clip(idx, 0, bins - 1)\n    else:  # mass\n        order = np.argsort(conf, kind=\"stable\")\n        sorted_conf = conf[order]\n        _, starts, counts = np.unique(sorted_conf, return_index=True, return_counts=True)\n        starts = starts.astype(np.int64)\n        counts = counts.astype(np.int64)\n        # group spans sorted positions s .. e-1 with e = s + count\n        group_bins = (bins * (2 * starts + counts)) // (2 * n)\n        group_bins = np.clip(group_bins, 0, bins - 1)\n        idx = np.empty(n, dtype=np.int64)\n        idx[order] = np.repeat(group_bins, counts)\n    diff = target - conf\n    sums = np.bincount(idx, weights=diff, minlength=bins)\n    return float(np.abs(sums).sum() / n)\n\n\ndef ece(probabilities, labels, bins=15, *, binning=\"width\", classwise=False):\n    P = _as_matrix(probabilities, \"probabilities\")\n    if np.any(P < 0.0) or np.any(P > 1.0):\n        raise ValueError(\"probabilities must lie in [0, 1]\")\n    if np.any(np.abs(P.sum(axis=1) - 1.0) > 1e-6):\n        raise ValueError(\"probability rows must sum to one\")\n    n, k = P.shape\n    y = _as_labels(labels, n, k)\n    nbins = _check_bins(bins)\n    if not isinstance(binning, str) or binning not in (\"width\", \"mass\"):\n        raise ValueError(\"binning must be 'width' or 'mass'\")\n\n    if classwise:\n        total = 0.0\n        for c in range(k):\n            target = (y == c).astype(np.float64)\n            total += _ece_core(P[:, c].copy(), target, nbins, binning)\n        return float(total / k)\n\n    pred = P.argmax(axis=1)  # ties resolve to lowest index\n    conf = P.max(axis=1)\n    target = (pred == y).astype(np.float64)\n    return float(_ece_core(conf, target, nbins, binning))\n\n\n# ---------------------------------------------------------------------------\n# temperature fitting\n# ---------------------------------------------------------------------------\n\n_BETA_LO = 1.0 / 20.0   # T = 20  -> beta = 0.05\n_BETA_HI = 1.0 / 0.05   # T = 0.05 -> beta = 20\n_T_LO = 0.05\n_T_HI = 20.0\n\n\ndef fit_temperature(logits, labels):\n    Z = _as_matrix(logits, \"logits\")\n    if np.max(np.abs(Z)) > 1e6:\n        raise ValueError(\"logits magnitude must not exceed 1e6\")\n    n, k = Z.shape\n    y = _as_labels(labels, n, k)\n\n    # Constant rows: softmax is uniform for every T, any T is optimal.\n    if np.all(Z.max(axis=1) == Z.min(axis=1)):\n        return 1.0\n\n    # Shift each row so its maximum is zero. Softmax and the NLL are invariant\n    # to per-row shifts, and this keeps every exponent non-positive.\n    with np.errstate(over=\"raise\", divide=\"raise\", invalid=\"raise\", under=\"ignore\"):\n        Zc = Z - Z.max(axis=1, keepdims=True)\n        rows = np.arange(n)\n        zy = Zc[rows, y]\n\n        def grad(beta):\n            \"\"\"Derivative of mean NLL with respect to beta = 1/T.\"\"\"\n            a = beta * Zc\n            e = np.exp(a)\n            s = e.sum(axis=1)\n            p = e / s[:, None]\n            return float(np.mean(np.sum(p * Zc, axis=1) - zy))\n\n        # NLL(beta) is convex in beta, so its derivative is nondecreasing.\n        if grad(_BETA_LO) >= 0.0:\n            return _T_HI  # minimum at the upper temperature boundary\n        if grad(_BETA_HI) <= 0.0:\n            return _T_LO  # minimum at the lower temperature boundary\n\n        lo, hi = _BETA_LO, _BETA_HI\n        for _ in range(200):\n            mid = 0.5 * (lo + hi)\n            if mid <= lo or mid >= hi:\n                break\n            if grad(mid) < 0.0:\n                lo = mid\n            else:\n                hi = mid\n        beta = 0.5 * (lo + hi)\n\n    T = 1.0 / beta\n    return float(min(max(T, _T_LO), _T_HI))\n"
+}

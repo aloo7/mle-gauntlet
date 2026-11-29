@@ -1,0 +1,39 @@
+{
+ "task": "knl_fp8_cast",
+ "agent": "claude",
+ "model": "claude-opus-5-5",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 482.2,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "a7c3971568ccfaa4",
+ "starter_sha": "1bad8c7e0317329e",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.2175802,
+ "turns": 3,
+ "tokens": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 10302,
+  "cache_read_input_tokens": 19001,
+  "output_tokens": 6567
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 12,
+  "grader_sha": "cc36a01261d829e0"
+ },
+ "solution": "\"\"\"Bit exact float32 <-> FP8 E4M3 (OCP e4m3fn) and bfloat16 casts, NumPy only.\n\nAll per-element work is integer arithmetic or table lookup on bit patterns, so results do not depend on the\nFPU's rounding or denormal mode and no floating point warnings are raised.\n\"\"\"\n\nimport numpy as np\n\n\ndef _decode_table():\n    codes = np.arange(256)\n    exp, man = (codes >> 3) & 15, codes & 7\n    mag = np.where(exp == 0, np.ldexp(man / 1.0, -9), np.ldexp(8.0 + man, exp - 10))\n    table = np.copysign(mag, np.where(codes >= 128, -1.0, 1.0)).astype(np.float32)\n    table[[0x7F, 0xFF]] = np.nan\n    return table\n\n\ndef _encode_table(saturate):\n    \"\"\"Code for each key = (top 16 bits of the float32) | (any of the low 16 bits set).\n\n    Folding the low bits into a sticky bit (round to odd) loses nothing: every rounding threshold has at most 4\n    stored mantissa bits while the key keeps 7, so a set sticky bit never moves a value onto or across one.\n    \"\"\"\n    key = np.arange(1 << 16)\n    sign = (key >> 8) & 0x80\n    exp, man = (key >> 7) & 0xFF, key & 0x7F\n    # Exact magnitude in float64, where float32 subnormals are normal (exp == 255 is overridden below).\n    mag = np.ldexp(np.where(exp == 0, man, man + 128).astype(np.float64), np.maximum(exp, 1) - 134)\n    # Quantum: 2^-9 for subnormals and the first binade, then 2^(e-3).  np.rint is ties-to-even, and a carry out\n    # of the mantissa runs naturally into the next exponent because codes are contiguous.\n    e = np.maximum(exp - 127, -6)\n    code = np.rint(np.ldexp(mag, 3 - e)).astype(np.int64) + (e + 6) * 8\n    over = (mag > 464.0) | (exp == 255)\n    code = np.where(over, (sign | 0x7E) if saturate else 0x7F, sign | np.where(over, 0, code))\n    code[(exp == 255) & (man != 0)] = 0x7F\n    return code.astype(np.uint8)\n\n\n_DECODE = _decode_table()\n_ENCODE = {flag: _encode_table(flag) for flag in (False, True)}\n\n\ndef _check(a, dtype, name):\n    if not isinstance(a, np.ndarray) or a.dtype != dtype:\n        got = a.dtype if isinstance(a, np.ndarray) else type(a).__name__\n        raise TypeError(f\"{name} must be a numpy.ndarray of dtype {np.dtype(dtype)}, got {got}\")\n    return np.asarray(a)\n\n\ndef _flat_bits(x):\n    # Flattened to 1-d so that 0-d inputs do not turn into NumPy scalars.  Never written to.\n    return x.view(np.uint32).reshape(-1)\n\n\ndef float32_to_fp8_e4m3(x: np.ndarray, saturate: bool = False) -> np.ndarray:\n    x = _check(x, np.float32, \"x\")\n    if not isinstance(saturate, (bool, np.bool_)):\n        raise TypeError(f\"saturate must be a bool, got {type(saturate).__name__}\")\n    u = _flat_bits(x)\n    key = (u >> np.uint32(16)).astype(np.uint16)\n    key |= (u.astype(np.uint16) != 0)  # sticky\n    return _ENCODE[bool(saturate)][key].reshape(x.shape)\n\n\ndef fp8_e4m3_to_float32(codes: np.ndarray) -> np.ndarray:\n    codes = _check(codes, np.uint8, \"codes\")\n    return _DECODE[codes.reshape(-1)].reshape(codes.shape)\n\n\ndef float32_to_bfloat16_bits(x: np.ndarray) -> np.ndarray:\n    x = _check(x, np.float32, \"x\")\n    u = _flat_bits(x)\n    r = u >> np.uint32(16)\n    r &= np.uint32(1)\n    r += np.uint32(0x7FFF)\n    r += u  # can only wrap for NaN, which is replaced below\n    r >>= np.uint32(16)\n    out = r.astype(np.uint16)\n    out[(u & np.uint32(0x7FFFFFFF)) > np.uint32(0x7F800000)] = 0x7FC0\n    return out.reshape(x.shape)\n\n\ndef bfloat16_bits_to_float32(bits: np.ndarray) -> np.ndarray:\n    bits = _check(bits, np.uint16, \"bits\")\n    u = bits.reshape(-1).astype(np.uint32)\n    u <<= np.uint32(16)\n    return u.view(np.float32).reshape(bits.shape)\n"
+}

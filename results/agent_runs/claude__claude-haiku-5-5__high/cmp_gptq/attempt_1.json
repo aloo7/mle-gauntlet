@@ -1,0 +1,39 @@
+{
+ "task": "cmp_gptq",
+ "agent": "claude",
+ "model": "claude-haiku-5-5",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 118.5,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "36219f541fc0160e",
+ "starter_sha": "5e671659bf580160",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.01976164,
+ "turns": 8,
+ "tokens": {
+  "input_tokens": 16,
+  "cache_creation_input_tokens": 29522,
+  "cache_read_input_tokens": 161814,
+  "output_tokens": 24475
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 14,
+  "grader_sha": "ab00cb35dbc91f93"
+ },
+ "solution": "import numbers\n\nimport numpy as np\n\n\ndef _is_int(x):\n    return isinstance(x, (int, np.integer)) and not isinstance(x, (bool, np.bool_))\n\n\ndef _validate_matrix(name, a):\n    if not isinstance(a, np.ndarray):\n        raise TypeError(f\"{name} must be a numpy.ndarray\")\n    if not (a.dtype == np.float32 or a.dtype == np.float64):\n        raise TypeError(f\"{name} must have dtype float32 or float64\")\n\n\ndef _validate(W, X, bits, group_size, percdamp, actorder):\n    _validate_matrix(\"W\", W)\n    _validate_matrix(\"X\", X)\n\n    if not _is_int(bits):\n        raise TypeError(\"bits must be an int\")\n    if not (2 <= bits <= 8):\n        raise ValueError(\"bits must be in [2, 8]\")\n\n    if not _is_int(group_size):\n        raise TypeError(\"group_size must be an int\")\n    if group_size != -1 and group_size <= 0:\n        raise ValueError(\"group_size must be -1 or positive\")\n\n    if isinstance(percdamp, bool) or not isinstance(percdamp, numbers.Real):\n        raise TypeError(\"percdamp must be a real number\")\n    if not np.isfinite(float(percdamp)) or float(percdamp) <= 0:\n        raise ValueError(\"percdamp must be a positive finite number\")\n\n    if not isinstance(actorder, (bool, np.bool_)):\n        raise TypeError(\"actorder must be a bool\")\n\n    if W.ndim != 2 or X.ndim != 2:\n        raise ValueError(\"W and X must be 2-D\")\n    if W.size == 0:\n        raise ValueError(\"W must be non-empty\")\n    if X.shape[0] < 1:\n        raise ValueError(\"X must have at least one sample\")\n    if X.shape[1] != W.shape[1]:\n        raise ValueError(\"X.shape[1] must equal W.shape[1]\")\n    if not np.all(np.isfinite(W)) or not np.all(np.isfinite(X)):\n        raise ValueError(\"W and X must be finite\")\n\n\ndef gptq_quantize(W, X, bits, group_size, percdamp=0.01, actorder=False):\n    _validate(W, X, bits, group_size, percdamp, actorder)\n\n    # Explicit float64 copies: inputs are never modified, float32 == float64 values.\n    W = np.array(W, dtype=np.float64, copy=True)\n    X = np.array(X, dtype=np.float64, copy=True)\n    rows, cols = W.shape\n    n = X.shape[0]\n    percdamp = float(percdamp)\n\n    qmax = 2 ** (bits - 1) - 1\n    gs = cols if group_size == -1 else int(group_size)\n    n_groups = -(-cols // gs)  # ceil(cols / gs); last group may be shorter\n\n    # R1: Hessian, dead columns.\n    H = 2.0 * X.T @ X / n\n    diag = np.diag(H).copy()\n    dead = np.nonzero(diag == 0.0)[0]\n    if dead.size:\n        H[dead, dead] = 1.0\n        W[:, dead] = 0.0\n\n    # R4: processing order. Sorting uses the diagonal before the dead fix.\n    if actorder:\n        perm = np.argsort(-diag, kind=\"stable\")\n    else:\n        perm = np.arange(cols)\n\n    # R1: damping, computed after the dead fix.\n    damp = percdamp * np.mean(np.diag(H))\n    idx = np.arange(cols)\n    H[idx, idx] += damp\n\n    # R3 (fast form): U is the upper Cholesky factor of inv(H) in processing order.\n    Hp = H[np.ix_(perm, perm)]\n    Hinv = np.linalg.inv(Hp)\n    Hinv = (Hinv + Hinv.T) / 2.0\n    U = np.linalg.cholesky(Hinv).T  # upper, Hinv = U.T @ U\n\n    codes = np.zeros((rows, cols), dtype=np.int8)\n    Q = np.zeros((rows, cols), dtype=np.float64)\n    scales = np.zeros((rows, n_groups), dtype=np.float64)\n    group_ready = np.zeros(n_groups, dtype=bool)\n\n    for p in range(cols):\n        c = int(perm[p])\n        g = c // gs\n        if not group_ready[g]:\n            # R2: scale fixed from the working weights of the whole group.\n            lo = g * gs\n            hi = min(lo + gs, cols)\n            amax = np.max(np.abs(W[:, lo:hi]), axis=1)\n            scales[:, g] = np.where(amax == 0.0, 1.0, amax / qmax)\n            group_ready[g] = True\n        s = scales[:, g]\n        w = W[:, c]\n        code = np.clip(np.rint(w / s), -qmax, qmax)\n        q = code * s\n        codes[:, c] = code.astype(np.int8)\n        Q[:, c] = q\n\n        d = U[p, p]\n        err = (w - q) / d\n        if p + 1 < cols:\n            rest = perm[p + 1:]\n            W[:, rest] -= np.outer(err, U[p, p + 1:])\n\n    return codes, scales, Q\n"
+}

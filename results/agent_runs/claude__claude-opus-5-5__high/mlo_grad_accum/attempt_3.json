@@ -1,0 +1,39 @@
+{
+ "task": "mlo_grad_accum",
+ "agent": "claude",
+ "model": "claude-opus-5-5",
+ "effort": "high",
+ "attempt": 3,
+ "wall_seconds": 104.1,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "4957865ea5a12563",
+ "starter_sha": "c847fd3426d444ed",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.31796460000000004,
+ "turns": 3,
+ "tokens": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 13460,
+  "cache_read_input_tokens": 18503,
+  "output_tokens": 10328
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 15,
+  "grader_sha": "83430399962ac8b2"
+ },
+ "solution": "import math\n\nimport torch\nimport torch.nn.functional as F\n\n\ndef _l2_norm(g):\n    if g.is_sparse:\n        g = g.coalesce().values()\n    return float(torch.linalg.vector_norm(g))\n\n\ndef train_step(model, batches, optimizer, max_norm=None, *, ignore_index=-100, l2=0.0):\n    \"\"\"One optimizer step on CE_sum / N + l2 * sum(p ** 2); returns (loss, grad_norm).\"\"\"\n    # Written as negations so that NaN is rejected too.\n    if max_norm is not None and not max_norm > 0:\n        raise ValueError(f\"max_norm must be > 0 or None, got {max_norm!r}\")\n    if not l2 >= 0:\n        raise ValueError(f\"l2 must be >= 0, got {l2!r}\")\n\n    # The optimizer may hold only a subset of the parameters, so clear both.\n    params = list(model.parameters())\n    optimizer.zero_grad(set_to_none=True)\n    for p in params:\n        p.grad = None\n\n    # N is needed before the first backward. Cloned in case the iterable reuses its buffers.\n    data = [(x.clone(), y.clone()) for x, y in batches]\n    n_total = sum(int((y != ignore_index).sum()) for _, y in data)\n\n    model.train()\n\n    # Accumulate out of place in float64: no rounding drift over many micro-batches,\n    # and no trouble if autograd hands out .grad tensors that share storage.\n    acc = [None] * len(params)\n    ce_sum = 0.0\n    for x, y in data:\n        mask = y != ignore_index\n        if not bool(mask.any()):\n            continue  # contributes exactly zero\n        with torch.enable_grad():\n            logits = model(x)\n            nll = F.cross_entropy(logits[mask], y[mask], reduction=\"none\")\n        del logits\n        ce_sum += float(nll.detach().double().sum())\n        if nll.requires_grad:\n            nll.backward(gradient=torch.full_like(nll, 1.0 / n_total))\n        del nll  # drop the graph before the next forward\n        with torch.no_grad():\n            for i, p in enumerate(params):\n                if p.grad is not None:\n                    g = p.grad.detach().double()\n                    acc[i] = g if acc[i] is None else acc[i] + g\n                    p.grad = None\n\n    loss = ce_sum / n_total if n_total else 0.0\n\n    with torch.no_grad():\n        if l2 > 0:\n            reg = 0.0\n            for i, p in enumerate(params):\n                if p.requires_grad:\n                    w = p.detach().double()\n                    reg += float((w * w).sum())\n                    g = w * (2.0 * l2)\n                    acc[i] = g if acc[i] is None else g + acc[i]\n            loss += l2 * reg\n\n        grad_norm = math.hypot(*(_l2_norm(g) for g in acc if g is not None))\n        coef = 1.0\n        if max_norm is not None:\n            coef = min(1.0, float(max_norm) / (grad_norm + 1e-6))\n\n        kept = [None] * len(params)\n        for i, p in enumerate(params):\n            if acc[i] is not None:\n                g = acc[i] * coef if coef < 1.0 else acc[i]\n                acc[i] = None\n                p.grad = g.to(p.dtype)\n                kept[i] = p.grad.clone()\n\n    optimizer.step()\n\n    # step() may have altered or cleared .grad; leave the gradient it consumed.\n    for p, g in zip(params, kept):\n        p.grad = g\n    return float(loss), float(grad_norm)\n"
+}

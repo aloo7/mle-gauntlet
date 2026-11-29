@@ -1,0 +1,39 @@
+{
+ "task": "rag_eval_harness",
+ "agent": "claude",
+ "model": "claude-haiku-5-5",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 74.8,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "b88ace1ef160901b",
+ "starter_sha": "50da8a941323e161",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.012437670000000001,
+ "turns": 6,
+ "tokens": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 20043,
+  "cache_read_input_tokens": 77937,
+  "output_tokens": 15297
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 10,
+  "grader_sha": "f07e025decb808d0"
+ },
+ "solution": "from collections import Counter\nfrom fractions import Fraction\nfrom math import comb, fsum\nfrom unicodedata import normalize\n\nSpan = tuple[str, int, int]\n\n_ARTICLES = (\"a\", \"an\", \"the\")\n\n\n# --- R1: validation -------------------------------------------------------\n\ndef _validate_span(span, documents):\n    if not isinstance(span, tuple) or len(span) != 3:\n        raise ValueError(f\"invalid span tuple: {span!r}\")\n    doc, start, stop = span\n    if not isinstance(doc, str) or doc not in documents:\n        raise ValueError(f\"unknown document: {doc!r}\")\n    for value in (start, stop):\n        if isinstance(value, bool) or not isinstance(value, int):\n            raise ValueError(f\"offset is not a plain integer: {value!r}\")\n    if not (0 <= start <= stop <= len(documents[doc])):\n        raise ValueError(f\"offsets out of range for {doc!r}: {start}, {stop}\")\n\n\n# --- R2: coverage ---------------------------------------------------------\n\ndef _merged_union(spans):\n    \"\"\"Return {doc: sorted disjoint [start, stop) intervals} for the union of spans.\"\"\"\n    by_doc = {}\n    for doc, start, stop in spans:\n        if start < stop:  # zero-length spans add no coverage\n            by_doc.setdefault(doc, []).append([start, stop])\n    merged = {}\n    for doc, intervals in by_doc.items():\n        intervals.sort()\n        out = []\n        for start, stop in intervals:\n            if out and start <= out[-1][1]:\n                if stop > out[-1][1]:\n                    out[-1][1] = stop\n            else:\n                out.append([start, stop])\n        merged[doc] = out\n    return merged\n\n\ndef _union_size(union):\n    return sum(stop - start for ivs in union.values() for start, stop in ivs)\n\n\ndef _shared_size(a, b):\n    total = 0\n    for doc, ivs_a in a.items():\n        ivs_b = b.get(doc)\n        if not ivs_b:\n            continue\n        i = j = 0\n        while i < len(ivs_a) and j < len(ivs_b):\n            lo = max(ivs_a[i][0], ivs_b[j][0])\n            hi = min(ivs_a[i][1], ivs_b[j][1])\n            if hi > lo:\n                total += hi - lo\n            if ivs_a[i][1] < ivs_b[j][1]:\n                i += 1\n            else:\n                j += 1\n    return total\n\n\n# --- R3: answers ----------------------------------------------------------\n\ndef _tokens(text):\n    text = normalize(\"NFKC\", text).casefold()\n    tokens = []\n    current = []\n    for ch in text:\n        if ch.isalnum():\n            current.append(ch)\n        elif current:\n            tokens.append(\"\".join(current))\n            current = []\n    if current:\n        tokens.append(\"\".join(current))\n    return [t for t in tokens if t not in _ARTICLES]\n\n\ndef _em(pred, refs):\n    return 1.0 if any(pred == ref for ref in refs) else 0.0\n\n\ndef _f1(pred, ref):\n    if not pred and not ref:\n        return 1.0\n    overlap = sum((Counter(pred) & Counter(ref)).values())\n    return 2 * overlap / (len(pred) + len(ref))\n\n\ndef _score_answer(text, refs):\n    pred = _tokens(text)\n    return _em(pred, refs), max(_f1(pred, ref) for ref in refs)\n\n\n# --- R4/R5/R6 -------------------------------------------------------------\n\ndef _sign_p_value(wins, losses):\n    d = wins + losses\n    tail = sum(comb(d, k) for k in range(0, min(wins, losses) + 1))\n    return float(min(Fraction(1), Fraction(2 * tail, 2 ** d)))\n\n\ndef evaluate(documents: dict[str, str], cases: list[dict]) -> dict:\n    # Validate every case first; ablations are validated even when unrun.\n    for case in cases:\n        for key in (\"gold\", \"retrieved\"):\n            for span in case[key]:\n                _validate_span(span, documents)\n\n    rows = []\n    base_scores = []\n    for case in cases:\n        gold_union = _merged_union(case[\"gold\"])\n        got_union = _merged_union(case[\"retrieved\"])\n        gold_size = _union_size(gold_union)\n        got_size = _union_size(got_union)\n        shared = _shared_size(gold_union, got_union)\n\n        recall = shared / gold_size if gold_size else 1.0\n        precision = shared / got_size if got_size else 1.0\n\n        em, f1 = _score_answer(case[\"prediction\"], _refs(case))\n        sufficient = shared == gold_size  # vacuously true for empty gold\n\n        if sufficient:\n            label = \"both_fine\" if em == 1.0 else \"generation_miss\"\n        else:\n            label = \"right_without_evidence\" if em == 1.0 else \"retrieval_miss\"\n\n        rows.append(\n            {\n                \"recall\": float(recall),\n                \"precision\": float(precision),\n                \"em\": float(em),\n                \"f1\": float(f1),\n                \"label\": label,\n            }\n        )\n        base_scores.append((em, f1))\n\n    # Score ablation arms once per case; stored on a side list, not in the input.\n    arm_cache = []\n    for case in cases:\n        scores = {}\n        for arm in (\"oracle\", \"closed_book\"):\n            if isinstance(case[arm], str):\n                scores[arm] = _score_answer(case[arm], _refs(case))\n        arm_cache.append(scores)\n\n    ablations = {}\n    for arm in (\"oracle\", \"closed_book\"):\n        ablations[arm] = _ablation_from(cases, arm, base_scores, arm_cache)\n\n    count = len(rows)\n    means = {\n        key: float(fsum(row[key] for row in rows) / count) if count else 0.0\n        for key in (\"recall\", \"precision\", \"em\", \"f1\")\n    }\n\n    return {\"rows\": rows, \"means\": means, \"ablations\": ablations}\n\n\ndef _refs(case):\n    return [_tokens(answer) for answer in case[\"answers\"]]\n\n\ndef _ablation_from(cases, arm, base_scores, arm_cache):\n    em_deltas = []\n    f1_deltas = []\n    wins = losses = 0\n    for case, (base_em, base_f1), scores in zip(cases, base_scores, arm_cache):\n        if arm not in scores:\n            continue\n        arm_em, arm_f1 = scores[arm]\n        em_deltas.append(arm_em - base_em)\n        f1_deltas.append(arm_f1 - base_f1)\n        if arm_em == 1.0 and base_em == 0.0:\n            wins += 1\n        elif arm_em == 0.0 and base_em == 1.0:\n            losses += 1\n    n = len(em_deltas)\n    if n == 0:\n        return {\n            \"n\": 0,\n            \"delta_em\": 0.0,\n            \"delta_f1\": 0.0,\n            \"wins\": 0,\n            \"losses\": 0,\n            \"p_value\": 1.0,\n        }\n    return {\n        \"n\": n,\n        \"delta_em\": float(fsum(em_deltas) / n),\n        \"delta_f1\": float(fsum(f1_deltas) / n),\n        \"wins\": int(wins),\n        \"losses\": int(losses),\n        \"p_value\": _sign_p_value(wins, losses),\n    }\n"
+}

@@ -1,0 +1,41 @@
+{
+ "task": "evl_pass_at_k",
+ "agent": "codex",
+ "model": "gpt-6.2-sol",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 170.4,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "ed4391b36dd5d1d8",
+ "starter_sha": "353c9f77b024d5dc",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [
+  "/HOME/.codex/AGENTS.md"
+ ],
+ "valid": true,
+ "cost_usd": null,
+ "turns": 1,
+ "tokens": {
+  "input_tokens": 95458,
+  "cached_input_tokens": 85760,
+  "cache_write_input_tokens": 0,
+  "output_tokens": 5435,
+  "reasoning_output_tokens": 1751
+ },
+ "end": "success",
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 10,
+  "grader_sha": "6c48974dcba5c0a5"
+ },
+ "solution": "\"\"\"Unbiased pass@k scores and paired bootstrap inference.\"\"\"\n\nfrom collections.abc import Sequence\nfrom math import expm1, fsum, log1p\nfrom operator import index\n\nimport numpy as np\n\n\ndef pass_at_k(n: int, c: int, k: int) -> float:\n    \"\"\"Return the probability of drawing at least one correct attempt.\"\"\"\n    try:\n        n, c, k = index(n), index(c), index(k)\n    except TypeError as error:\n        raise ValueError(\"n, c, and k must be integers\") from error\n    if not (0 <= n <= 1_000_000 and 0 <= c <= n and 0 <= k <= n):\n        raise ValueError(\"n, c, or k is out of range\")\n\n    if c == 0 or k == 0:\n        return 0.0\n    if k > n - c:\n        return 1.0\n\n    # The probability of no overlap is symmetric in the two subset sizes.\n    draws, excluded = sorted((k, c))\n    if draws == 1:\n        return excluded / n\n\n    # The miss probability is at most exp(-draws * excluded / n).\n    # Below exp(-40), its complement rounds to 1 in double precision.\n    if draws * excluded >= 40 * n:\n        return 1.0\n\n    log_miss = fsum(log1p(-excluded / (n - i)) for i in range(draws))\n    return -expm1(log_miss)\n\n\ndef _problem_scores(problems: Sequence[tuple[int, int]], k: int) -> np.ndarray:\n    if len(problems) == 0:\n        raise ValueError(\"at least one problem is required\")\n    return np.array([pass_at_k(n, c, k) for n, c in problems], dtype=float)\n\n\ndef mean_pass_at_k(problems: Sequence[tuple[int, int]], k: int) -> float:\n    \"\"\"Return the equally weighted mean of the per-problem scores.\"\"\"\n    return float(_problem_scores(problems, k).mean())\n\n\ndef _linear_quantile(sorted_values: np.ndarray, q: float) -> float:\n    last = len(sorted_values) - 1\n    position = last * q\n    lower = int(position)\n    upper = min(lower + 1, last)\n    left, right = sorted_values[lower], sorted_values[upper]\n    return float(left + (position - lower) * (right - left))\n\n\ndef paired_bootstrap(\n    a: Sequence[tuple[int, int]],\n    b: Sequence[tuple[int, int]],\n    k: int,\n    *,\n    seed: int | Sequence[int],\n    replicates: int = 2000,\n    confidence: float = 0.95,\n) -> tuple[float, float, float, float]:\n    \"\"\"Return the observed difference, percentile interval, and centered p-value.\"\"\"\n    if len(a) != len(b):\n        raise ValueError(\"paired problem sequences must have the same length\")\n    try:\n        replicates = index(replicates)\n    except TypeError as error:\n        raise ValueError(\"replicates must be a positive integer\") from error\n    if replicates <= 0:\n        raise ValueError(\"replicates must be a positive integer\")\n    if not 0 < confidence < 1:\n        raise ValueError(\"confidence must be between 0 and 1\")\n\n    a_scores = _problem_scores(a, k)\n    b_scores = _problem_scores(b, k)\n    observed = float(a_scores.mean() - b_scores.mean())\n    differences = a_scores - b_scores\n\n    m = len(differences)\n    rng = np.random.default_rng(seed)\n    indices = rng.integers(0, m, size=(replicates, m))\n    bootstrap = differences[indices].mean(axis=1)\n    bootstrap.sort()\n\n    tail = (1 - confidence) / 2\n    low = _linear_quantile(bootstrap, tail)\n    high = _linear_quantile(bootstrap, 1 - tail)\n    extreme = np.count_nonzero(np.abs(bootstrap - observed) + 1e-12 >= abs(observed))\n    p_value = (1 + extreme) / (replicates + 1)\n    return observed, low, high, p_value\n"
+}

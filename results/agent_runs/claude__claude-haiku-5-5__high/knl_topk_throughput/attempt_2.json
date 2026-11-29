@@ -1,0 +1,39 @@
+{
+ "task": "knl_topk_throughput",
+ "agent": "claude",
+ "model": "claude-haiku-5-5",
+ "effort": "high",
+ "attempt": 2,
+ "wall_seconds": 252.9,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "35605be707b3dd02",
+ "starter_sha": "6bd285a86c03fbc6",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.03856496,
+ "turns": 18,
+ "tokens": {
+  "input_tokens": 32,
+  "cache_creation_input_tokens": 51509,
+  "cache_read_input_tokens": 609396,
+  "output_tokens": 44332
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 12,
+  "grader_sha": "f4abd9694a6190dd"
+ },
+ "solution": "\"\"\"Exact top-k inner product search over a corpus scored in blocks.\n\nOrdering: score descending (+inf best, -inf valid and below every finite\nscore), ties broken by lowest corpus index.  NaN scores are never candidates.\nExcluded indices are skipped before the top-k is taken.\n\"\"\"\n\nimport numpy as np\n\n_FLOAT_TYPES = (np.float32, np.float64)\n\n\ndef _is_int(x):\n    return isinstance(x, (int, np.integer)) and not isinstance(x, (bool, np.bool_))\n\n\ndef _entry_indices(entry, n):\n    \"\"\"Validate one exclude entry and return its indices as an int64 array.\"\"\"\n    if isinstance(entry, np.ndarray) and entry.dtype.kind != \"O\":\n        if entry.ndim == 0:\n            raise TypeError(\"exclude entry must be an iterable of integers\")\n        if entry.dtype.kind not in \"iu\":\n            raise TypeError(\"exclude array entries must be integers\")\n        arr = entry.ravel()\n        if arr.size == 0:\n            return np.empty(0, dtype=np.int64)\n        if arr.dtype.kind == \"u\":\n            if int(arr.max()) >= n:\n                raise ValueError(\"excluded index out of range\")\n        else:\n            if int(arr.min()) < 0 or int(arr.max()) >= n:\n                raise ValueError(\"excluded index out of range\")\n        return arr.astype(np.int64)\n    if isinstance(entry, (str, bytes)):\n        raise TypeError(\"exclude entry must be an iterable of integers\")\n    try:\n        items = list(entry)\n    except TypeError:\n        raise TypeError(\"exclude entry must be an iterable of integers\") from None\n    vals = []\n    for x in items:\n        if not _is_int(x):\n            raise TypeError(\"exclude entries must be integers\")\n        vals.append(int(x))\n    if vals and (min(vals) < 0 or max(vals) >= n):\n        raise ValueError(\"excluded index out of range\")\n    return np.array(vals, dtype=np.int64)\n\n\ndef _flatten_exclude(exclude, Q, n):\n    \"\"\"Return (rows, cols) int64 arrays of excluded (query, corpus index) pairs,\n    sorted by corpus index, or None when there is nothing to exclude.\"\"\"\n    if exclude is None:\n        return None\n    if not isinstance(exclude, (list, tuple, np.ndarray)):\n        raise TypeError(\"exclude must be None, a list, a tuple or an array\")\n    if isinstance(exclude, np.ndarray) and exclude.ndim == 0:\n        raise TypeError(\"exclude must be None, a list, a tuple or an array\")\n    if len(exclude) != Q:\n        raise ValueError(\"exclude must have one entry per query\")\n    row_parts, col_parts = [], []\n    for i, entry in enumerate(exclude):\n        arr = np.unique(_entry_indices(entry, n))\n        if arr.size:\n            row_parts.append(np.full(arr.size, i, dtype=np.int64))\n            col_parts.append(arr)\n    if not col_parts:\n        return None\n    rows = np.concatenate(row_parts)\n    cols = np.concatenate(col_parts)\n    order = np.argsort(cols, kind=\"stable\")\n    return rows[order], cols[order]\n\n\ndef topk_inner_product(queries, corpus, k, block, exclude=None):\n    # ---- validation -------------------------------------------------------\n    if not isinstance(queries, np.ndarray) or queries.dtype.type not in _FLOAT_TYPES:\n        raise TypeError(\"queries must be a float32 or float64 ndarray\")\n    if not isinstance(corpus, np.ndarray) or corpus.dtype.type not in _FLOAT_TYPES:\n        raise TypeError(\"corpus must be a float32 or float64 ndarray\")\n    if queries.dtype != corpus.dtype:\n        raise TypeError(\"queries and corpus must have the same dtype\")\n    if not _is_int(k):\n        raise TypeError(\"k must be an int\")\n    if not _is_int(block):\n        raise TypeError(\"block must be an int\")\n    if exclude is not None and not isinstance(exclude, (list, tuple, np.ndarray)):\n        raise TypeError(\"exclude must be None, a list, a tuple or an array\")\n\n    if queries.ndim != 2 or corpus.ndim != 2:\n        raise ValueError(\"queries and corpus must be 2-D\")\n    Q, D = queries.shape\n    n, D2 = corpus.shape\n    if D != D2:\n        raise ValueError(\"queries and corpus must have the same D\")\n    k = int(k)\n    block = int(block)\n    if k < 0:\n        raise ValueError(\"k must be >= 0\")\n    if block < 1:\n        raise ValueError(\"block must be >= 1\")\n\n    dtype = queries.dtype\n    excl = _flatten_exclude(exclude, Q, n)\n    kk = min(k, n)\n\n    if kk == 0 or Q == 0:\n        return np.empty((Q, kk), dtype=np.int64), np.empty((Q, kk), dtype=dtype)\n\n    if excl is not None:\n        erows, ecols = excl\n    else:\n        erows = ecols = None\n\n    with np.errstate(all=\"ignore\"):\n        Qf = np.ascontiguousarray(queries, dtype=np.float64)\n        # BLAS may skip multiplications by zero, so NaN/inf-times-zero pairs\n        # are masked explicitly.  Precompute the query-side pieces once.\n        q_nonfinite = not bool(np.isfinite(Qf).all())\n        q_nan_rows = np.isnan(Qf).any(axis=1)\n        q_inf = np.isinf(Qf).astype(np.float64)\n        q_zero = (Qf == 0).astype(np.float64)\n        # running top-kk per query; NaN marks padding (never a candidate)\n        runS = np.full((Q, kk), np.nan, dtype=np.float64)\n        runI = np.full((Q, kk), -1, dtype=np.int64)\n\n        for lo in range(0, n, block):\n            hi = min(lo + block, n)\n            b = hi - lo\n            Cb = corpus[lo:hi]\n            if Cb.dtype != np.float64:\n                Cb = Cb.astype(np.float64)\n            Sb = np.dot(Qf, Cb.T)  # (Q, b) float64 scores\n            if q_nonfinite or not np.isfinite(Cb).all():\n                # pairs whose IEEE score is NaN: a NaN operand, or inf * 0 in some dimension\n                bad = q_nan_rows[:, None] | np.isnan(Cb).any(axis=1)[None, :]\n                bad |= (q_inf @ (Cb == 0).astype(np.float64).T) > 0\n                bad |= (q_zero @ np.isinf(Cb).astype(np.float64).T) > 0\n                Sb[bad] = np.nan\n                del bad\n            if erows is not None:\n                a = np.searchsorted(ecols, lo, side=\"left\")\n                z = np.searchsorted(ecols, hi, side=\"left\")\n                if z > a:\n                    Sb[erows[a:z], ecols[a:z] - lo] = np.nan\n\n            S_all = np.concatenate((runS, Sb), axis=1)\n            del Sb\n            Ib = np.broadcast_to(np.arange(lo, hi, dtype=np.int64), (Q, b))\n            I_all = np.concatenate((runI, Ib), axis=1)\n            # Running entries all have smaller indices than this block, and both parts\n            # are index-ascending within equal scores, so a stable sort on -score alone\n            # yields score descending with lowest index first among ties.  NaN sorts last.\n            order = np.argsort(-S_all, axis=1, kind=\"stable\")[:, :kk]\n            runS = np.take_along_axis(S_all, order, axis=1)\n            runI = np.take_along_axis(I_all, order, axis=1)\n            del S_all, I_all, order\n\n        invalid = np.isnan(runS)\n        indices = np.where(invalid, -1, runI).astype(np.int64)\n        scores64 = np.where(invalid, -np.inf, runS)\n        scores = scores64.astype(dtype)\n    return indices, scores\n"
+}

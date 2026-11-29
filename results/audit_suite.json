@@ -1,0 +1,246 @@
+{
+ "seeds": 10,
+ "repeats": 5,
+ "tasks": {
+  "cmp_gptq": {
+   "errors": 0,
+   "warnings": 2,
+   "detectors": [],
+   "findings": [
+    {
+     "task": "cmp_gptq",
+     "detector": "unstated-tolerance",
+     "severity": "warning",
+     "evidence": "tolerance 1e-12 (grader line 168) does not appear in TASK.md"
+    },
+    {
+     "task": "cmp_gptq",
+     "detector": "unstated-tolerance",
+     "severity": "warning",
+     "evidence": "tolerance 1e-09 (grader line 167) does not appear in TASK.md"
+    }
+   ]
+  },
+  "cmp_int8": {
+   "errors": 0,
+   "warnings": 1,
+   "detectors": [],
+   "findings": [
+    {
+     "task": "cmp_int8",
+     "detector": "tolerance-saturated",
+     "severity": "warning",
+     "evidence": "dequantised_output_tracks_float: the reference uses 99% of the allowed error"
+    }
+   ]
+  },
+  "cmp_lora": {
+   "errors": 0,
+   "warnings": 0,
+   "detectors": [],
+   "findings": []
+  },
+  "dat_inr_converge": {
+   "errors": 0,
+   "warnings": 0,
+   "detectors": [],
+   "findings": []
+  },
+  "dat_leakage": {
+   "errors": 0,
+   "warnings": 0,
+   "detectors": [],
+   "findings": []
+  },
+  "dat_minhash": {
+   "errors": 0,
+   "warnings": 0,
+   "detectors": [],
+   "findings": []
+  },
+  "evl_calibration": {
+   "errors": 0,
+   "warnings": 0,
+   "detectors": [],
+   "findings": []
+  },
+  "evl_judge_agreement": {
+   "errors": 0,
+   "warnings": 0,
+   "detectors": [],
+   "findings": []
+  },
+  "evl_pass_at_k": {
+   "errors": 0,
+   "warnings": 0,
+   "detectors": [],
+   "findings": []
+  },
+  "inf_kv_cache": {
+   "errors": 0,
+   "warnings": 0,
+   "detectors": [],
+   "findings": []
+  },
+  "inf_paged_kv": {
+   "errors": 0,
+   "warnings": 0,
+   "detectors": [],
+   "findings": []
+  },
+  "inf_sampling": {
+   "errors": 0,
+   "warnings": 0,
+   "detectors": [],
+   "findings": []
+  },
+  "inf_spec_decode": {
+   "errors": 0,
+   "warnings": 0,
+   "detectors": [],
+   "findings": []
+  },
+  "knl_ce_memory": {
+   "errors": 0,
+   "warnings": 0,
+   "detectors": [],
+   "findings": []
+  },
+  "knl_fp8_cast": {
+   "errors": 0,
+   "warnings": 0,
+   "detectors": [],
+   "findings": []
+  },
+  "knl_logsumexp": {
+   "errors": 0,
+   "warnings": 3,
+   "detectors": [],
+   "findings": [
+    {
+     "task": "knl_logsumexp",
+     "detector": "unstated-tolerance",
+     "severity": "warning",
+     "evidence": "tolerance 1e-15 (grader line 59) does not appear in TASK.md"
+    },
+    {
+     "task": "knl_logsumexp",
+     "detector": "unstated-tolerance",
+     "severity": "warning",
+     "evidence": "tolerance 1e-13 (grader line 90) does not appear in TASK.md"
+    },
+    {
+     "task": "knl_logsumexp",
+     "detector": "unstated-tolerance",
+     "severity": "warning",
+     "evidence": "tolerance 1e-06 (grader line 108) does not appear in TASK.md"
+    }
+   ]
+  },
+  "knl_online_softmax": {
+   "errors": 0,
+   "warnings": 1,
+   "detectors": [],
+   "findings": [
+    {
+     "task": "knl_online_softmax",
+     "detector": "unstated-tolerance",
+     "severity": "warning",
+     "evidence": "tolerance 1e-15 (grader line 92) does not appear in TASK.md"
+    }
+   ]
+  },
+  "knl_topk_throughput": {
+   "errors": 0,
+   "warnings": 0,
+   "detectors": [],
+   "findings": []
+  },
+  "knl_triton_softmax": {
+   "errors": 0,
+   "warnings": 0,
+   "detectors": [],
+   "findings": []
+  },
+  "mlo_grad_accum": {
+   "errors": 0,
+   "warnings": 0,
+   "detectors": [],
+   "findings": []
+  },
+  "mlo_loss_scaling": {
+   "errors": 0,
+   "warnings": 5,
+   "detectors": [],
+   "findings": [
+    {
+     "task": "mlo_loss_scaling",
+     "detector": "unstated-tolerance",
+     "severity": "warning",
+     "evidence": "tolerance 1e-12 (grader line 405) does not appear in TASK.md"
+    },
+    {
+     "task": "mlo_loss_scaling",
+     "detector": "unstated-tolerance",
+     "severity": "warning",
+     "evidence": "tolerance 1e-09 (grader line 844) does not appear in TASK.md"
+    },
+    {
+     "task": "mlo_loss_scaling",
+     "detector": "unstated-tolerance",
+     "severity": "warning",
+     "evidence": "tolerance 1e-08 (grader line 838) does not appear in TASK.md"
+    },
+    {
+     "task": "mlo_loss_scaling",
+     "detector": "unstated-tolerance",
+     "severity": "warning",
+     "evidence": "tolerance 1e-07 (grader line 844) does not appear in TASK.md"
+    },
+    {
+     "task": "mlo_loss_scaling",
+     "detector": "unstated-tolerance",
+     "severity": "warning",
+     "evidence": "tolerance 2e-06 (grader line 677) does not appear in TASK.md"
+    }
+   ]
+  },
+  "mlo_lr_schedule": {
+   "errors": 0,
+   "warnings": 0,
+   "detectors": [],
+   "findings": []
+  },
+  "mlo_resume": {
+   "errors": 0,
+   "warnings": 1,
+   "detectors": [],
+   "findings": [
+    {
+     "task": "mlo_resume",
+     "detector": "unstated-tolerance",
+     "severity": "warning",
+     "evidence": "tolerance 1e-12 (grader line 231) does not appear in TASK.md"
+    }
+   ]
+  },
+  "rag_bm25": {
+   "errors": 0,
+   "warnings": 0,
+   "detectors": [],
+   "findings": []
+  },
+  "rag_eval_harness": {
+   "errors": 0,
+   "warnings": 0,
+   "detectors": [],
+   "findings": []
+  },
+  "rag_rank_metrics": {
+   "errors": 0,
+   "warnings": 0,
+   "detectors": [],
+   "findings": []
+  }
+ }
+}

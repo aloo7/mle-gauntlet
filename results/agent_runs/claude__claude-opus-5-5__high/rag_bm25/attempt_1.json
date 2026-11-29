@@ -1,0 +1,39 @@
+{
+ "task": "rag_bm25",
+ "agent": "claude",
+ "model": "claude-opus-5-5",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 94.0,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "af31e43aca983857",
+ "starter_sha": "f447214c771478e1",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.18173199999999998,
+ "turns": 3,
+ "tokens": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 8023,
+  "cache_read_input_tokens": 17720,
+  "output_tokens": 5699
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 10,
+  "grader_sha": "58050c55c5c249ca"
+ },
+ "solution": "\"\"\"Incremental BM25 over an inverted index.\"\"\"\n\nfrom __future__ import annotations\n\nfrom collections import Counter\nfrom heapq import nsmallest\nfrom math import fsum, log1p\nfrom typing import Sequence\n\n\nclass BM25:\n    def __init__(self, k1: float = 1.2, b: float = 0.75) -> None:\n        if not 0 <= k1 <= 100:\n            raise ValueError(\"k1 must be between 0 and 100\")\n        if not 0 <= b <= 1:\n            raise ValueError(\"b must be between 0 and 1\")\n        self.k1 = float(k1)\n        self.b = float(b)\n        # Exact integer ratios, so equal weights always round to equal floats.\n        self._k1_ratio = self.k1.as_integer_ratio()\n        self._b_ratio = self.b.as_integer_ratio()\n        self._docs: dict[str, tuple[int, Counter]] = {}  # id -> (length, tf)\n        self._postings: dict[str, dict[str, int]] = {}  # term -> id -> tf\n        self._total = 0\n\n    def add(self, doc_id: str, tokens: Sequence[str]) -> None:\n        if doc_id in self._docs:\n            raise ValueError(f\"duplicate document ID: {doc_id!r}\")\n        items = list(tokens)\n        counts = Counter(items)  # may raise; nothing has been changed yet\n        self._docs[doc_id] = (len(items), counts)\n        self._total += len(items)\n        for term, tf in counts.items():\n            self._postings.setdefault(term, {})[doc_id] = tf\n\n    def remove(self, doc_id: str) -> None:\n        length, counts = self._docs.pop(doc_id)  # KeyError when unknown\n        self._total -= length\n        for term in counts:\n            posting = self._postings[term]\n            del posting[doc_id]\n            if not posting:\n                del self._postings[term]\n\n    def score(self, query: Sequence[str]) -> dict[str, float]:\n        docs = self._docs\n        n, total = len(docs), self._total\n        kn, kd = self._k1_ratio\n        bn, bd = self._b_ratio\n        # tf*(k1+1) / (tf + k1*(1-b + b*dl*n/total)), scaled to integers.\n        num_tf = (kn + kd) * bd * total\n        den_tf = kd * bd * total\n        den_const = kn * (bd - bn) * total\n        den_dl = kn * bn * n\n\n        weights: dict[tuple[int, int], float] = {}\n        parts: dict[str, list[float]] = {}\n        for term, q in Counter(list(query)).items():\n            posting = self._postings.get(term)\n            if not posting:\n                continue\n            df = len(posting)\n            idf = log1p((n - df + 0.5) / (df + 0.5))\n            # Powers of two make query multiplicity exact inside fsum.\n            powers = [1 << i for i in range(q.bit_length()) if q >> i & 1]\n            for doc_id, tf in posting.items():\n                key = (tf, docs[doc_id][0])\n                weight = weights.get(key)\n                if weight is None:\n                    dl = key[1]\n                    weight = (tf * num_tf) / (tf * den_tf + den_const + den_dl * dl)\n                    weights[key] = weight\n                value = idf * weight\n                parts.setdefault(doc_id, []).extend([value * p for p in powers])\n        # fsum is order independent, so equal documents tie exactly.\n        return {doc_id: fsum(values) for doc_id, values in parts.items()}\n\n    def search(self, query: Sequence[str], k: int = 10) -> list[tuple[str, float]]:\n        if k < 0:\n            raise ValueError(\"k must be nonnegative\")\n        if k == 0:\n            return []\n        rows = self.score(query).items()\n        return nsmallest(k, rows, key=lambda row: (-row[1], row[0]))\n"
+}

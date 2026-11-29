@@ -1,0 +1,39 @@
+{
+ "task": "rag_rank_metrics",
+ "agent": "claude",
+ "model": "claude-opus-5-5",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 66.3,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "c9611ba86f15a489",
+ "starter_sha": "2467b19c828d53ad",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.1369478,
+ "turns": 3,
+ "tokens": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 6670,
+  "cache_read_input_tokens": 17919,
+  "output_tokens": 3999
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 9,
+  "grader_sha": "19338dc83365cbe4"
+ },
+ "solution": "\"\"\"Cutoff ranking metrics and exact reciprocal rank fusion.\"\"\"\n\nfrom collections import Counter\nfrom collections.abc import Mapping, Sequence\nfrom fractions import Fraction\nfrom math import fsum, isfinite, log2, nan\n\n\ndef _dcg(grades):\n    return fsum((2 ** int(g) - 1) / log2(r + 1) for r, g in enumerate(grades, 1) if g > 0)\n\n\ndef rank_metrics(\n    ranking: Sequence[str], relevance: Mapping[str, int], k: int\n) -> tuple[float, float, float, float]:\n    if k < 0:\n        raise ValueError(\"k must be nonnegative\")\n    for grade in relevance.values():\n        if not 0 <= grade <= 60:\n            raise ValueError(\"relevance grades must be in [0, 60]\")\n    relevant = sorted((g for g in relevance.values() if g > 0), reverse=True)\n    if not relevant:\n        return (nan, nan, nan, nan)\n    if k == 0:\n        return (0.0, 0.0, 0.0, 0.0)\n    docs = list(dict.fromkeys(ranking))[:k]\n    grades = [relevance.get(doc, 0) for doc in docs]\n    hits = [rank for rank, grade in enumerate(grades, 1) if grade > 0]\n    return (\n        len(hits) / len(relevant),\n        len(hits) / k,\n        1 / hits[0] if hits else 0.0,\n        _dcg(grades) / _dcg(relevant[:k]),\n    )\n\n\ndef macro_metrics(\n    rankings: Sequence[Sequence[str]], relevances: Sequence[Mapping[str, int]], k: int\n) -> tuple[tuple[float, float, float, float], int]:\n    if k < 0:\n        raise ValueError(\"k must be nonnegative\")\n    if len(rankings) != len(relevances):\n        raise ValueError(\"rankings and relevances must have equal lengths\")\n    rows = [rank_metrics(row, rel, k) for row, rel in zip(rankings, relevances)]\n    rows = [row for row in rows if row[0] == row[0]]  # drop NaN (no relevant documents)\n    if not rows:\n        return (nan, nan, nan, nan), 0\n    return tuple(fsum(column) / len(rows) for column in zip(*rows)), len(rows)\n\n\ndef _finite(score):\n    try:\n        return isfinite(score)\n    except OverflowError:  # an exact number too large for a float is still finite\n        return True\n\n\ndef _total(ranks, rank_constant):\n    \"\"\"Exact sum of 1 / (rank_constant + rank), by balanced pairwise addition.\"\"\"\n    terms = [Fraction(n, rank_constant + r) for r, n in sorted(Counter(ranks).items())]\n    while len(terms) > 1:\n        terms = [sum(terms[i + 1 : i + 2], terms[i]) for i in range(0, len(terms), 2)]\n    return terms[0]\n\n\ndef rrf(\n    rankings: Sequence[Sequence[tuple[str, float]]], rank_constant: int = 60\n) -> list[tuple[str, float]]:\n    if rank_constant < 0:\n        raise ValueError(\"rank_constant must be nonnegative\")\n    doc_ranks = {}\n    for ranking in rankings:\n        best = {}\n        for doc, score in ranking:\n            if not _finite(score):\n                raise ValueError(\"fusion scores must be finite\")\n            if doc not in best or score > best[doc]:\n                best[doc] = score\n        rank, previous = 0, None\n        ordered = sorted(best.items(), key=lambda item: item[1], reverse=True)\n        for position, (doc, score) in enumerate(ordered, 1):\n            if position == 1 or score != previous:\n                rank, previous = position, score\n            doc_ranks.setdefault(doc, []).append(rank)\n    rows = []\n    for doc, ranks in doc_ranks.items():\n        total = _total(ranks, rank_constant)\n        rows.append((-float(total), -total, doc))\n    # float(Fraction) is correctly rounded, hence monotone: the float key is only a\n    # fast path, and exact totals decide whenever floats coincide.\n    rows.sort()\n    return [(doc, -score) for score, _, doc in rows]\n"
+}

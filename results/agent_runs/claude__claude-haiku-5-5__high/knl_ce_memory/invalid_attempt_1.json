@@ -1,0 +1,37 @@
+{
+ "task": "knl_ce_memory",
+ "agent": "claude",
+ "model": "claude-haiku-5-5",
+ "effort": "high",
+ "attempt": 1,
+ "wall_seconds": 318.4,
+ "timed_out": false,
+ "exit_code": 1,
+ "spec_sha": "2351eb33e073a0c9",
+ "starter_sha": "ad8092ac9d1eb736",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": false,
+ "cost_usd": 0.012202639999999999,
+ "turns": 2,
+ "tokens": {
+  "input_tokens": 4,
+  "cache_creation_input_tokens": 4299,
+  "cache_read_input_tokens": 12544,
+  "output_tokens": 139
+ },
+ "end": "success",
+ "is_error": true,
+ "grade": {
+  "passed": false,
+  "failed_checks": [
+   "no solution.py"
+  ]
+ },
+ "stderr": "",
+ "solution": ""
+}

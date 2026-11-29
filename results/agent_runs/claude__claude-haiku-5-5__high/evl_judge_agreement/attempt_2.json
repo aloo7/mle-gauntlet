@@ -1,0 +1,39 @@
+{
+ "task": "evl_judge_agreement",
+ "agent": "claude",
+ "model": "claude-haiku-5-5",
+ "effort": "high",
+ "attempt": 2,
+ "wall_seconds": 66.6,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "a1f18b10b1f7123d",
+ "starter_sha": "4e85ebb99d618d59",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.010483000000000001,
+ "turns": 5,
+ "tokens": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 15378,
+  "cache_read_input_tokens": 59240,
+  "output_tokens": 13628
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 10,
+  "grader_sha": "8f3329cc7d3b9e03"
+ },
+ "solution": "\"\"\"Ordinal judge agreement (Cohen's kappa) and paired position-bias analysis.\n\nAll arithmetic that determines a count or a p-value is done in exact integers\nor Fractions; only the final Wilson interval uses floats.\n\"\"\"\n\nimport math\nimport operator\nfrom collections import Counter\nfrom fractions import Fraction\nfrom typing import Sequence\n\n_Z = 1.959963984540054\n\n\ndef _as_list(seq, name):\n    try:\n        items = list(seq)\n    except TypeError:\n        raise ValueError(f\"{name} must be a sequence\") from None\n    if not items:\n        raise ValueError(f\"{name} must not be empty\")\n    return items\n\n\ndef _label(x, levels):\n    try:\n        v = operator.index(x)\n    except TypeError:\n        raise ValueError(f\"label {x!r} is not an integer\") from None\n    if v < 0 or v >= levels:\n        raise ValueError(f\"label {v} outside range 0..{levels - 1}\")\n    return v\n\n\ndef cohen_kappa(a: Sequence[int], b: Sequence[int], levels: int, *,\n                weighted: bool = False) -> float:\n    try:\n        L = operator.index(levels)\n    except TypeError:\n        raise ValueError(\"levels must be a positive integer\") from None\n    if L <= 0:\n        raise ValueError(\"levels must be positive\")\n\n    a = _as_list(a, \"a\")\n    b = _as_list(b, \"b\")\n    if len(a) != len(b):\n        raise ValueError(\"a and b must have equal lengths\")\n    a = [_label(x, L) for x in a]\n    b = [_label(y, L) for y in b]\n    n = len(a)\n\n    # kappa = 1 - D_obs / D_exp, with D_obs = S_obs / n and D_exp = S_exp / n^2,\n    # so kappa = 1 - n * S_obs / S_exp.\n    if weighted:\n        s_obs = sum((x - y) ** 2 for x, y in zip(a, b))\n        sa1, sa2 = sum(a), sum(x * x for x in a)\n        sb1, sb2 = sum(b), sum(y * y for y in b)\n        # sum over all (p in a, q in b) of (p - q)^2\n        s_exp = n * (sa2 + sb2) - 2 * sa1 * sb1\n    else:\n        s_obs = sum(1 for x, y in zip(a, b) if x != y)\n        ca, cb = Counter(a), Counter(b)\n        # sum over all (p in a, q in b) of [p != q]\n        s_exp = n * n - sum(c * cb.get(k, 0) for k, c in ca.items())\n\n    if s_exp == 0:\n        return 1.0\n    return float(1 - Fraction(n * s_obs, s_exp))\n\n\ndef _verdict(v):\n    try:\n        iv = operator.index(v)\n    except TypeError:\n        raise ValueError(f\"verdict {v!r} is not an integer\") from None\n    if iv not in (-1, 0, 1):\n        raise ValueError(f\"verdict {iv} outside {{-1, 0, 1}}\")\n    return iv\n\n\ndef swap_test(ab: Sequence[int], ba: Sequence[int]) -> tuple[\n        tuple[int, int, int, int, int, int], float, float, float, float]:\n    ab = [_verdict(v) for v in _as_list(ab, \"ab\")]\n    ba = [_verdict(v) for v in _as_list(ba, \"ba\")]\n    if len(ab) != len(ba):\n        raise ValueError(\"ab and ba must have equal lengths\")\n    n = len(ab)\n\n    counts = [0] * 6\n    credit2 = 0  # twice the summed A credit over all orientations\n    for x, y in zip(ab, ba):\n        if x == 1 and y == -1:\n            counts[0] += 1          # A wins both\n        elif x == -1 and y == 1:\n            counts[1] += 1          # B wins both\n        elif x == 0 and y == 0:\n            counts[2] += 1          # both tie\n        elif x == 0 or y == 0:\n            counts[3] += 1          # exactly one tie\n        elif x == 1 and y == 1:\n            counts[4] += 1          # first wins both\n        else:\n            counts[5] += 1          # second wins both (x == y == -1)\n\n        # A credit: in ab, 1 -> A wins, -1 -> B wins; in ba (A second),\n        # -1 -> A wins, 1 -> B wins. Ties give 0.5. Doubled to stay integral.\n        credit2 += {1: 2, -1: 0, 0: 1}[x]\n        credit2 += {-1: 2, 1: 0, 0: 1}[y]\n\n    w = Fraction(credit2, 4 * n)\n    wf = float(w)\n\n    # Wilson score interval for the corrected win rate, with n examples.\n    z2 = _Z * _Z\n    denom = 1.0 + z2 / n\n    center = (wf + z2 / (2.0 * n)) / denom\n    radius = _Z * math.sqrt((wf * (1.0 - wf) + z2 / (4.0 * n)) / n) / denom\n    low = center - radius\n    high = center + radius\n\n    # Exact two-sided fair-coin binomial test on the directional-swap votes.\n    f, s = counts[4], counts[5]\n    m = f + s\n    if m == 0:\n        p = 1.0\n    else:\n        num = 2 * sum(math.comb(m, i) for i in range(min(f, s) + 1))\n        den = 2 ** m\n        p = 1.0 if num >= den else num / den  # int/int true division is correctly rounded\n\n    return tuple(counts), wf, low, high, float(p)\n"
+}

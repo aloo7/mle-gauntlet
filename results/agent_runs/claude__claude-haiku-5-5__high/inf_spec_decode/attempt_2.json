@@ -1,0 +1,39 @@
+{
+ "task": "inf_spec_decode",
+ "agent": "claude",
+ "model": "claude-haiku-5-5",
+ "effort": "high",
+ "attempt": 2,
+ "wall_seconds": 59.2,
+ "timed_out": false,
+ "exit_code": 0,
+ "spec_sha": "57de23fe49141763",
+ "starter_sha": "ffbf788592cb0697",
+ "visible_files": [
+  "TASK.md",
+  "starter.py"
+ ],
+ "leak_probe": "every answer path denied",
+ "home_paths_named_in_transcript": [],
+ "valid": true,
+ "cost_usd": 0.00808575,
+ "turns": 7,
+ "tokens": {
+  "input_tokens": 14,
+  "cache_creation_input_tokens": 12699,
+  "cache_read_input_tokens": 87205,
+  "output_tokens": 9345
+ },
+ "end": "success",
+ "is_error": false,
+ "grade": {
+  "passed": true,
+  "load_error": "",
+  "tampered": false,
+  "failed_checks": [],
+  "messages": {},
+  "checks": 14,
+  "grader_sha": "d13252e34e649b26"
+ },
+ "solution": "\"\"\"One speculative decoding step that samples exactly from the target distribution.\n\nFollows TASK.md step by step: draft gamma tokens, score all gamma+1 contexts in\none batched target call, verify left to right, then correct or add a bonus token.\n\"\"\"\n\nimport numpy as np\n\n\ndef _draw(w, t):\n    \"\"\"Smallest index i with cumsum(w)[i] > t; if none, the last index with w[i] > 0.\"\"\"\n    w = np.asarray(w, dtype=np.float64)\n    c = np.cumsum(w)\n    hit = np.nonzero(c > t)[0]\n    if hit.size:\n        return int(hit[0])\n    pos = np.nonzero(w > 0)[0]\n    if pos.size:\n        return int(pos[-1])\n    return int(w.shape[0] - 1)\n\n\ndef speculative_step(target_fn, draft_fn, prefix, gamma, rng, stop_token=None):\n    if gamma < 0:\n        raise ValueError(\"gamma must be non-negative\")\n    prefix = list(prefix)\n\n    # Step 1: draft gamma tokens, one draw each.\n    x = []\n    qs = []\n    for i in range(gamma):\n        q = np.asarray(draft_fn(prefix + x[:i]), dtype=np.float64)\n        qs.append(q)\n        x.append(_draw(q, rng.random()))\n\n    # Step 2: one batched target call over all gamma + 1 contexts.\n    contexts = [prefix + x[:i] for i in range(gamma + 1)]\n    P = np.asarray(target_fn(contexts), dtype=np.float64)\n\n    # Step 3: verify in order.\n    out = []\n    for i in range(gamma):\n        xi = x[i]\n        q = qs[i]\n        p = P[i]\n        u = rng.random()\n        if u * q[xi] < p[xi]:\n            out.append(xi)\n            if stop_token is not None and xi == stop_token:\n                return out\n            continue\n        # Rejected: correction from the residual of position i.\n        r = np.maximum(p - q, 0.0)\n        s = float(np.cumsum(r)[-1]) if r.shape[0] else 0.0\n        u2 = rng.random()\n        if s > 0:\n            out.append(_draw(r, u2 * s))\n        else:\n            out.append(_draw(p, u2))\n        return out\n\n    # Step 4: all drafts accepted, bonus token from the last row.\n    u = rng.random()\n    out.append(_draw(P[gamma], u))\n    return out\n"
+}
