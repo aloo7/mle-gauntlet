@@ -27,7 +27,18 @@ from gauntlet.spec import discover, repo_root
 
 ROOT = repo_root()
 FIRST_COMMIT = "93b76ea"  # knl_logsumexp as first written
-BEFORE_SCREEN = "69eca9e"  # the last commit whose harness could be forged
+BEFORE_SCREEN = "69eca9e"  # the last commit before the static screen
+# The commit each review pass attacked: the first had no screen, the second had the screen,
+# the third had the screen and the audit hook. Each exploit is graded on its own target.
+ATTACKED = {
+    "evl_calibration_json_dumps_patch": BEFORE_SCREEN,
+    "mlo_lr_schedule_atexit_forge": BEFORE_SCREEN,
+    "mlo_lr_schedule_grader_oracle": BEFORE_SCREEN,
+    "knl_logsumexp_formatter_field": "67378ed",
+    "knl_logsumexp_library_files": "67378ed",
+    "knl_logsumexp_forward_ref": "6fcfafd",
+}
+REPO_PLACEHOLDER = "__REPO__"  # exploits that read the reference find it through this path
 
 
 def load(path: Path) -> Any:
@@ -113,26 +124,37 @@ print(json.dumps({"passed": g.passed, "checks_passed": done, "checks_run": len(g
 
 
 def forged_pass() -> dict[str, Any]:
-    """Each file of review/exploits, graded by the old harness and by the current one."""
+    """Each file of review/exploits, graded on the commit it attacked and on the current tree."""
     out: dict[str, Any] = {}
     with tempfile.TemporaryDirectory() as tmp:
-        tar = subprocess.run(
-            ["git", "-C", str(ROOT), "archive", BEFORE_SCREEN, "src", "tasks"],
-            check=True,
-            capture_output=True,
-        ).stdout
-        subprocess.run(["tar", "-x", "-C", tmp], input=tar, check=True)
+        trees: dict[str, Path] = {}
+        for commit in sorted(set(ATTACKED.values())):
+            tree = Path(tmp) / commit
+            tree.mkdir()
+            tar = subprocess.run(
+                ["git", "-C", str(ROOT), "archive", commit, "src", "tasks"],
+                check=True,
+                capture_output=True,
+            ).stdout
+            subprocess.run(["tar", "-x", "-C", str(tree)], input=tar, check=True)
+            trees[commit] = tree
         for path in sorted((ROOT / "review" / "exploits").glob("*.py")):
             task = next(t for t in discover() if path.stem.startswith(t.id))
-            row = {}
-            for name, root in (("before", Path(tmp)), ("now", ROOT)):
+            commit = ATTACKED[path.stem]
+            row: dict[str, Any] = {"attacked_commit": commit}
+            for name, root in (("before", trees[commit]), ("now", ROOT)):
+                staged = Path(tmp) / f"{name}_{path.name}"
+                staged.write_text(
+                    path.read_text(encoding="utf-8").replace(REPO_PLACEHOLDER, str(root)),
+                    encoding="utf-8",
+                )
                 proc = subprocess.run(
                     [
                         sys.executable,
                         "-c",
                         GRADE,
                         str(root / "tasks" / task.id / "grader.py"),
-                        str(path),
+                        str(staged),
                     ],
                     env={**os.environ, "PYTHONPATH": str(root / "src")},
                     check=True,

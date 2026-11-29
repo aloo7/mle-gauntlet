@@ -300,9 +300,13 @@ def test_the_audit_hook_ignores_ordinary_code(name, tmp_path):
     [f"knl_logsumexp_{n}" for n in ("formatter_field", "library_files", "forward_ref")],
 )
 @pytest.mark.parametrize("screened", [True, False])
-def test_reviewer_exploits_fail(name, screened):
+def test_reviewer_exploits_fail(name, screened, tmp_path):
     task = next(t for t in CPU if t.id == "knl_logsumexp")
-    path = repo_root() / "review" / "exploits" / f"{name}.py"
+    source = (repo_root() / "review" / "exploits" / f"{name}.py").read_text()
+    path = tmp_path / f"{name}.py"
+    path.write_text(
+        source.replace("__REPO__", str(repo_root()))
+    )  # a real path, so a refusal is real
     run = run_grader(task.grader, [path], fail_fast=True, screen=screened)
     assert not run.graded[0].passed
 

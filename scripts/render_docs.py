@@ -109,7 +109,7 @@ def headline() -> str:
         ),
         ("Machine for the rows above", validate_machine(), cmd),
         (
-            "Property tests (Hypothesis) in tests/properties",
+            "Hypothesis property tests (`@given`) in tests/properties",
             f"{given}",
             "`pytest tests/properties`",
         ),

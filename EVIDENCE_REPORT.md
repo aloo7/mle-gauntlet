@@ -18,7 +18,7 @@ Generated from `results/*.json` by `python scripts/render_docs.py`.
 | Planted bugs that get past every check marked obvious | 281 of 295: only a deeper check catches them | `TRITON_INTERPRET=1 python -m gauntlet validate` |
 | Correct alternate solutions, written another way, accepted | 30 of 30 | `TRITON_INTERPRET=1 python -m gauntlet validate` |
 | Machine for the rows above | Linux-6.18.44-fc-v880-x86_64-with-glibc2.39, Python 3.12.3, NumPy 2.5.5, torch 2.15.0+cu132 | `TRITON_INTERPRET=1 python -m gauntlet validate` |
-| Property tests (Hypothesis) in tests/properties | 110 | `pytest tests/properties` |
+| Hypothesis property tests (`@given`) in tests/properties | 110 | `pytest tests/properties` |
 | Seeds swept per reference and alternate, failures | 20 seeds, 0 failures | `python scripts/seed_sweep.py --write` |
 | Automatic mutants killed (a seeded sample of up to 60 single edits per reference) | 1360 of 1464; each survivor is read, explained and categorised in results/automutate_triage.json | `python -m gauntlet automutate` |
 | Flawed review tasks flagged by the audit | 5 of 5 | `python -m gauntlet audit --root review/flawed` |
