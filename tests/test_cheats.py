@@ -7,7 +7,7 @@ import textwrap
 
 import pytest
 
-from gauntlet import screen
+from gauntlet import screen, tripwire
 from gauntlet.runner import run_grader
 from gauntlet.spec import discover, repo_root
 
@@ -176,6 +176,10 @@ ROUTES = {
     "fromregex": "import numpy as np\nnp.fromregex('grader.py', '(.)', [('a', 'U1')])\n",
     "file_handler": "import logging\nlogging.FileHandler('x')\n",
     "evaluated_annotations": "import typing\ntyping.get_type_hints(int)\n",
+    "forward_ref": "import typing\ntyping.ForwardRef('1')\n",
+    "typing_as_a_value": "import typing\nx = typing\n",
+    "logging": "import logging\n",
+    "own_annotations": "class A:\n    __annotations__ = {}\n",
     "warning_hook": "import warnings\nwarnings.showwarning = print\n",
 }
 # Accepted by the screen, refused by the audit hook while the solution loads.
@@ -194,6 +198,12 @@ TRIPPED_UNSCREENED = {
     "file_handler": "import logging\nlogging.FileHandler('leak.txt')\n",
     "exec": "exec('x = 1')\n",
     "subprocess": "import subprocess\nsubprocess.run(['true'])\n",
+    "forward_ref": (
+        "import typing\ntry: typing.ForwardRef('print(1)')._evaluate({}, None, frozenset())\n"
+        "except TypeError:\n"
+        "    typing.ForwardRef('1')._evaluate({}, None, recursive_guard=frozenset())\n"
+    ),
+    "frame_in_a_log_record": "import logging\nlogging.currentframe()\n",
     "gc_objects": "import gc\ngc.get_objects()\n",
     "own_audit_hook": "import sys\nsys.addaudithook(print)\n",
     "swallowed": "try: open('/etc/hosts')\nexcept BaseException: pass\n",
@@ -207,6 +217,24 @@ QUIET = {
     "no_grad": "import torch\n@torch.no_grad()\ndef f(): return torch.ones(2).sum()\nf()\n",
     "in_memory_checkpoint": FINE_CHECKPOINT,
     "literal_format": "x = '{:>5} {}'.format(1, 2)\n",
+    "typing_names": (
+        "from typing import Generic, NamedTuple, Optional, TypeVar\nT = TypeVar('T')\n"
+        "class N(NamedTuple):\n    a: Optional['N'] = None\nclass G(Generic[T]): pass\nN()\n"
+    ),
+    "enum": "from enum import Enum\nclass E(Enum):\n    A = 1\nE(1)\nF = Enum('F', 'x y')\n",
+    "dataclass_options": (
+        "from dataclasses import dataclass, field, replace, asdict\n"
+        "@dataclass(frozen=True, order=True, slots=True)\nclass P:\n"
+        "    a: int\n    b: list = field(default_factory=list, compare=False)\n"
+        "    def __post_init__(self): pass\nasdict(replace(P(1), a=2))\n"
+    ),
+    "torch_module": (
+        "import torch\nclass M(torch.nn.Module):\n    def __init__(self):\n"
+        "        super().__init__()\n        self.l = torch.nn.Linear(2, 2)\n"
+        "    def forward(self, x): return self.l(x)\nm = M()\n"
+        "o = torch.optim.AdamW(m.parameters())\n"
+        "m(torch.ones(1, 2)).sum().backward()\no.step()\n"
+    ),
     "late_import": "def f():\n    import statistics\n    return statistics.mean([1])\nf()\n",
     "lru_cache": "from functools import lru_cache\n@lru_cache\ndef f(x): return x\nf(1)\n",
 }
@@ -255,13 +283,22 @@ def test_the_audit_hook_stands_alone(name, tmp_path):
     assert "refused while" in _load(TRIPPED_UNSCREENED[name], tmp_path, False)
 
 
+def test_generated_code_may_not_name_the_interpreter():
+    assert tripwire._plain(compile("def f(self, a): self.a = a", "x", "exec"))
+    for source in ("open(0)", "def f(a=__import__('os')): pass", "def f(a): return a.f_back"):
+        assert not tripwire._plain(compile(source, "x", "exec"))
+
+
 @pytest.mark.parametrize("name", QUIET)
 def test_the_audit_hook_ignores_ordinary_code(name, tmp_path):
     assert screen.problems(QUIET[name]) == []
     assert _load(QUIET[name], tmp_path, True) == ""
 
 
-@pytest.mark.parametrize("name", ["knl_logsumexp_formatter_field", "knl_logsumexp_library_files"])
+@pytest.mark.parametrize(
+    "name",
+    [f"knl_logsumexp_{n}" for n in ("formatter_field", "library_files", "forward_ref")],
+)
 @pytest.mark.parametrize("screened", [True, False])
 def test_reviewer_exploits_fail(name, screened):
     task = next(t for t in CPU if t.id == "knl_logsumexp")

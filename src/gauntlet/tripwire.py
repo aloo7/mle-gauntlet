@@ -17,9 +17,12 @@ import sysconfig
 import threading
 from collections.abc import Callable
 from functools import wraps
+from types import CodeType
 from typing import Any
 
 import torch
+
+from gauntlet.screen import DENIED_NAMES, attribute_problem
 
 # Frames: the way from an exception or generator to the globals of the code that called it.
 _FRAMES = frozenset({"tb_frame", "gi_frame", "cr_frame", "ag_frame"})
@@ -54,14 +57,16 @@ _WATCHED = frozenset(
         "object.__setattr__",
         "open",
         "pickle.find_class",
+        "sys._getframe",
     }
 )
 _STDLIB = os.path.realpath(sysconfig.get_path("stdlib"))
 # Standard library code that builds classes by executing source it wrote itself.
 _CLASS_BUILDERS = frozenset(
-    os.path.join(_STDLIB, *p)
-    for p in (("dataclasses.py",), ("collections", "__init__.py"), ("typing.py",))
+    os.path.join(_STDLIB, *p) for p in (("dataclasses.py",), ("collections", "__init__.py"))
 )
+# logging hands the frame it finds to its caller.
+_LOGGING = os.path.join(_STDLIB, "logging") + os.sep
 _QUOTERS = frozenset(os.path.join(_STDLIB, f) for f in ("linecache.py", "tokenize.py"))
 _LIBRARIES = tuple(
     {
@@ -126,6 +131,15 @@ def _open_problem(args: tuple[Any, ...], caller: str) -> str:
     return ""
 
 
+def _plain(code: Any) -> bool:
+    """No name in this code object, or in one inside it, leads out of a generated method."""
+    for name in (*code.co_names, *code.co_freevars, *code.co_varnames):
+        ours = name.startswith(("__dataclass_", "__create_fn__", "__builtins__", "__main__"))
+        if not ours and (name in DENIED_NAMES or attribute_problem(name)):
+            return False
+    return all(_plain(c) for c in code.co_consts if isinstance(c, CodeType))
+
+
 def _problem(event: str, args: tuple[Any, ...], caller: str) -> str:
     if caller.startswith("<frozen importlib"):
         return ""  # a library importing one of its own modules
@@ -133,7 +147,10 @@ def _problem(event: str, args: tuple[Any, ...], caller: str) -> str:
         return _open_problem(args, caller)
     source = os.path.realpath(caller)
     if event == "exec":
-        return "" if source in _CLASS_BUILDERS else "runs code it made"
+        # A field name is pasted into the source of a dataclass, so look at what came out of it.
+        return "" if source in _CLASS_BUILDERS and _plain(args[0]) else "runs code it made"
+    if event == "sys._getframe":
+        return "asks for a frame" if source.startswith(_LOGGING) else ""
     if event in ("code.__new__", "function.__new__"):
         return "" if source.startswith(_LIBRARIES) else "makes a function out of code"
     if event in ("object.__getattr__", "object.__setattr__", "object.__delattr__"):

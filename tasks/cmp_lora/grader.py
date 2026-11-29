@@ -19,7 +19,8 @@ check = checker(CHECKS)
 
 IN, OUT = 12, 10
 # scalings 2.0, 1.5, 0.75: alpha, 1/r, alpha/sqrt(r) and alpha // r all differ from alpha / r
-ADAPTERS = (("a", 4, 8.0), ("b", 2, 3.0), ("c", 6, 4.5))
+# Creation order is not alphabetical, so a sorted `merged` is wrong.
+ADAPTERS = (("b", 4, 8.0), ("a", 2, 3.0), ("c", 6, 4.5))
 INT_OF = {torch.float32: torch.int32, torch.float64: torch.int64, torch.bfloat16: torch.int16}
 F32, F64, BF16 = torch.float32, torch.float64, torch.bfloat16
 
@@ -590,7 +591,7 @@ def merge_errors_are_atomic(sol):
     fails(KeyError, layer.merge, ["a", "zz"], why="merge: KeyError over RuntimeError")
     fails(KeyError, layer.unmerge, ["c", "zz"], why="unmerge: KeyError over RuntimeError")
     layer.merge()  # None: every adapter that is not merged
-    exact_equal(layer.merged, ("a", "b", "c"), "merge() merges the rest")
+    exact_equal(layer.merged, ("b", "a", "c"), "merge() merges the rest")
     state = snap(layer)
     fails(RuntimeError, layer.merge, why="merge() with nothing left")
     layer.unmerge("c")

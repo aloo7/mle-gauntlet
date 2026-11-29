@@ -20,11 +20,10 @@ def _words(text: str) -> frozenset[str]:
 
 # Modules a solution may import. The tasks need numpy, torch, triton and pure computation.
 ALLOWED_ROOTS = _words(
-    """__future__ abc array base64 binascii bisect cmath collections concurrent contextlib copy
-    dataclasses datetime decimal difflib enum fractions functools hashlib heapq hmac io
-    itertools json logging math numbers numpy operator queue random re secrets statistics
-    struct textwrap threading time torch triton types typing typing_extensions
-    unicodedata uuid warnings weakref zlib"""
+    """__future__ abc array base64 binascii bisect cmath collections copy datetime decimal
+    difflib enum fractions hashlib heapq hmac io
+    itertools json math numbers numpy operator queue random re secrets statistics
+    struct textwrap time torch triton unicodedata zlib"""
 )
 # Modules a solution may import only for these names.
 LIMITED: dict[str, frozenset[str]] = {
@@ -34,6 +33,21 @@ LIMITED: dict[str, frozenset[str]] = {
     ),
     "os": frozenset({"cpu_count"}),
     "gc": frozenset({"collect", "disable", "enable", "isenabled"}),
+    # The modules below can build code or walk attributes named in a string.
+    "contextlib": _words("AbstractContextManager closing contextmanager nullcontext suppress"),
+    "dataclasses": _words(
+        "FrozenInstanceError KW_ONLY asdict astuple dataclass field fields replace"
+    ),
+    "functools": _words("cache cached_property cmp_to_key lru_cache partial reduce wraps"),
+    "threading": _words("Lock RLock Thread local"),
+    "types": _words("MappingProxyType NoneType SimpleNamespace"),
+    "typing": _words(
+        """Annotated Any AnyStr Callable ClassVar DefaultDict Deque Dict Final FrozenSet Generic
+    Hashable Iterable Iterator List Literal Mapping NamedTuple NoReturn Optional ParamSpec Protocol
+    Self Sequence Set Sized SupportsFloat SupportsIndex SupportsInt TYPE_CHECKING Tuple Type
+    TypeAlias TypeVar TypedDict Union cast final overload runtime_checkable"""
+    ),
+    "warnings": _words("catch_warnings filterwarnings simplefilter warn"),
     # Formatter().get_field is an unscreened getattr.
     "string": _words(
         """ascii_letters ascii_lowercase ascii_uppercase capwords digits hexdigits octdigits
@@ -41,8 +55,8 @@ LIMITED: dict[str, frozenset[str]] = {
     ),
 }
 DENIED_NAMES = _words(
-    """__builtins__ __file__ __import__ __loader__ __spec__ breakpoint compile eval exec
-    globals input locals open"""
+    """__annotations__ __builtins__ __file__ __import__ __loader__ __spec__ breakpoint
+    compile eval exec globals input locals open"""
 )
 # Attribute names that lead to the interpreter, to files, or to another module's internals.
 DENIED_ATTRIBUTES = _words(
@@ -67,7 +81,7 @@ SETTABLE = ("torch.backends.",)
 _DATA_MODEL = {n for t in (int, float, complex, str, bytes, list, dict, set, tuple) for n in dir(t)}
 ALLOWED_DUNDERS = (
     _words(
-        """__annotations__ __array__ __array_function__ __array_interface__ __array_ufunc__
+        """__array__ __array_function__ __array_interface__ __array_ufunc__
     __bool__ __call__ __cause__ __class__ __context__ __copy__ __deepcopy__ __del__
     __delete__ __delitem__ __doc__ __enter__ __exit__ __get__ __getattr__ __iter__ __len__
     __matmul__ __name__ __new__ __next__ __notes__ __post_init__ __qualname__ __reversed__
@@ -83,7 +97,7 @@ ALLOWED_DUNDERS = (
     "__reduce_ex__",
     "__getstate__",
 }
-STAR_IMPORTS = frozenset({"math", "cmath", "typing"})
+STAR_IMPORTS = frozenset({"math", "cmath"})
 
 
 def attribute_problem(name: str) -> str:

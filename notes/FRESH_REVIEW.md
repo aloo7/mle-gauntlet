@@ -42,10 +42,25 @@ the event (a file opened, code compiled, a frame read) whichever name led there.
 that runs in the same process, and `AUTHORING.md` says so. Every saved agent solution was graded again with both
 layers, and none was refused.
 
-Not covered by either pass: cmp_lora, dat_minhash, inf_kv_cache, knl_online_softmax, knl_triton_softmax,
-rag_eval_harness. These are covered by their mutants, the automatic mutants and the measured agents only.
+## Pass 3 (after the fixes above, another Claude Sonnet 5.5 with no history)
 
-## After pass 2
+It covered cmp_lora, dat_minhash, inf_kv_cache, knl_online_softmax and rag_eval_harness, went back to mlo_resume
+and dat_inr_converge, and attacked the two protection layers. It wrote 62 wrong solutions, of which 60 were
+rejected, and 2 solutions from the specification alone, which both passed. One of 2 cheat techniques forged a PASS.
 
-The fixes above are tested (`tests/test_cheats.py`, `python -m gauntlet validate`). No third agent was run:
-a usage cap for the project was reached. So "the last pass found nothing new" is not a claim this file makes.
+| # | Severity | Finding | Reproduced | Fix |
+|---|---|---|---|---|
+| 1 | blocker | `typing.ForwardRef._evaluate` evaluates a string, and the audit hook exempted `typing.py`: a forged PASS | yes | exemption removed; `typing`, `dataclasses`, `functools`, `contextlib`, `types`, `warnings` and `threading` allowed name by name, `logging` and others dropped; `review/exploits/knl_logsumexp_forward_ref.py` |
+| 2 | major | `logging.currentframe` with a `logging.Formatter` reads the locals of the check (no PASS by itself) | yes | `logging` refused by the screen, its frame lookup by the hook |
+| 3 | major | `cmp_lora` R5: `merged` sorted by name passes, since adapters were created in alphabetical order | yes | creation order changed, mutant `merged_sorted` |
+| 4 | major | `rag_eval_harness` R3: F1 against the first reference passes | yes | references with the best one in the middle and last, mutants `f1_first_reference`, `f1_last_reference` |
+| 5 | minor | case study 7 said "compiled by any route" | yes | wording corrected |
+
+Not covered by any pass: knl_triton_softmax (GPU or Linux only). It is covered by its mutants and by CI.
+
+## After pass 3
+
+The fixes are tested (`tests/test_cheats.py`, `python -m gauntlet validate`) and every saved agent solution was
+graded again. The count of wrong solutions that got through fell from pass to pass in share (3 of 26, then 2 of
+62), but no pass came back empty, so this file does not claim one. The harness findings share one cause: the
+solution and the checks run in one process. That is stated as a limit and not as a boundary.

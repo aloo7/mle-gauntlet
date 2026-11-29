@@ -65,3 +65,11 @@ that is armed while a solution loads and while a check runs, and fails the solut
 compilation, frame access and processes. The first version recursed (reading a frame is itself audited) and then
 refused honest code: `torch.no_grad` builds functions, `namedtuple` calls `exec`, a traceback reads source lines.
 Each exemption names one caller and has a test. Three grader gaps from the same review became four mutants.
+
+## 2026-11-29: the third reviewer found the exemption
+
+The audit hook let `typing.py` run generated code because `NamedTuple` seemed to need it. It does not, and
+`ForwardRef` turns that exemption into `eval`. Removed, and the screen now allows modules that build code name by
+name. The first version also refused every frame lookup, which failed a correct solution because a grader walks
+frames itself; only the one in `logging`, which hands the frame to its caller, is refused. Two graders gained cases
+where the order of inputs matters: adapters not in alphabetical order, the best reference not first.

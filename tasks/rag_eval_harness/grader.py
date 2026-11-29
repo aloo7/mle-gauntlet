@@ -172,6 +172,8 @@ def normalized_answers(sol):
         [
             case(answers=("office strasse 42",), prediction="The ＯﬃＣＥ_Straße ４２"),
             case(answers=("tea milk milk", "tea pear"), prediction="milk tea tea"),
+            case(answers=("pear", "tea milk"), prediction="tea"),
+            case(answers=("pear", "tea milk", "plum"), prediction="tea milk jam"),
             case(answers=("",), prediction="The! An."),
             case(answers=("tea",), prediction=""),
             case(answers=("tea tea",), prediction="tea tea"),
