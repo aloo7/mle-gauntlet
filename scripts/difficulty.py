@@ -76,17 +76,23 @@ def summarise(rows: list[dict[str, Any]]) -> dict[str, Any]:
     return out
 
 
-def stale_attempts(base: Path) -> list[str]:
-    """Attempts against an older version of a task. Kept on disk, in no other table."""
+def excluded_attempts(base: Path) -> list[str]:
+    """Attempts that are kept on disk and counted in no other table."""
     out = ["", "## Attempts kept but not counted", ""]
-    out += ["| agent | task | passed the grader of its day |", "|---|---|---|"]
-    for p in sorted(base.glob("*/*/stale_attempt_*.json")):
+    out += ["| agent | task | why | passed the grader of its day |", "|---|---|---|---|"]
+    why = {
+        "stale": "the task changed after this attempt",
+        "invalid": "the run ended before the agent did (network)",
+    }
+    for p in sorted(base.glob("*/*/*_attempt_*.json")):
         r = json.loads(p.read_text(encoding="utf-8"))
-        out.append(f"| {config(r)} | {r['task']} | {'yes' if r['grade']['passed'] else 'no'} |")
+        kind = p.name.split("_")[0]
+        done = ("yes" if r["grade"]["passed"] else "no") if kind == "stale" else "no answer"
+        out.append(f"| {config(r)} | {r['task']} | {why[kind]} | {done} |")
     return out
 
 
-def render(data: dict[str, Any], notes: str, stale: list[str]) -> str:
+def render(data: dict[str, Any], notes: str, excluded: list[str]) -> str:
     out = [
         "# Agent difficulty calibration",
         "",
@@ -124,7 +130,7 @@ def render(data: dict[str, Any], notes: str, stale: list[str]) -> str:
                 f"| {lo:.2f} to {hi:.2f} | {v['calibration']} | {failed or 'none'} "
                 f"| {v['median_wall_seconds']:.0f} |"
             )
-    return "\n".join([*out, *stale, "", notes.strip()]) + "\n"
+    return "\n".join([*out, *excluded, "", notes.strip()]) + "\n"
 
 
 def main() -> None:
@@ -136,7 +142,7 @@ def main() -> None:
     path = root / "results" / "difficulty_notes.md"
     notes = path.read_text(encoding="utf-8") if path.exists() else ""
     (root / "results" / "DIFFICULTY.md").write_text(
-        render(data, notes, stale_attempts(root / "results" / "agent_runs")), encoding="utf-8"
+        render(data, notes, excluded_attempts(root / "results" / "agent_runs")), encoding="utf-8"
     )
     for cfg, d in data.items():
         print(f"{cfg}: {d['passes']}/{d['attempts']} attempts passed")
