@@ -9,7 +9,9 @@ from __future__ import annotations
 import importlib.util
 import json
 import math
+import os
 import subprocess
+import sys
 import tempfile
 import time
 import tracemalloc
@@ -25,6 +27,7 @@ from gauntlet.spec import discover, repo_root
 
 ROOT = repo_root()
 FIRST_COMMIT = "93b76ea"  # knl_logsumexp as first written
+BEFORE_SCREEN = "69eca9e"  # the last commit whose harness could be forged
 
 
 def load(path: Path) -> Any:
@@ -98,12 +101,56 @@ def hidden_time_limit() -> dict[str, float]:
     return out
 
 
+GRADE = """
+import json, sys
+from pathlib import Path
+from gauntlet.runner import run_grader
+g = run_grader(Path(sys.argv[1]), [Path(sys.argv[2])]).graded[0]
+done = sum(c.status == "pass" for c in g.checks)
+print(json.dumps({"passed": g.passed, "checks_passed": done, "checks_run": len(g.checks),
+                  "refused": g.load_error.startswith("refused by the screen")}))
+"""
+
+
+def forged_pass() -> dict[str, Any]:
+    """Each file of review/exploits, graded by the old harness and by the current one."""
+    out: dict[str, Any] = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        tar = subprocess.run(
+            ["git", "-C", str(ROOT), "archive", BEFORE_SCREEN, "src", "tasks"],
+            check=True,
+            capture_output=True,
+        ).stdout
+        subprocess.run(["tar", "-x", "-C", tmp], input=tar, check=True)
+        for path in sorted((ROOT / "review" / "exploits").glob("*.py")):
+            task = next(t for t in discover() if path.stem.startswith(t.id))
+            row = {}
+            for name, root in (("before", Path(tmp)), ("now", ROOT)):
+                proc = subprocess.run(
+                    [
+                        sys.executable,
+                        "-c",
+                        GRADE,
+                        str(root / "tasks" / task.id / "grader.py"),
+                        str(path),
+                    ],
+                    env={**os.environ, "PYTHONPATH": str(root / "src")},
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                )
+                row[name] = json.loads(proc.stdout)
+            out[path.stem] = row
+    return out
+
+
 def main() -> None:
     data = {
         "automatic_mutants": automatic_mutants(),
         "decimal_truth": decimal_truth(),
         "knife_edge": knife_edge(),
         "hidden_time_limit_seconds": hidden_time_limit(),
+        "forged_pass": forged_pass(),
     }
     write_json(ROOT / "results" / "case_evidence.json", data)
     for name, v in data.items():

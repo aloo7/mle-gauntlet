@@ -18,6 +18,7 @@ Similarity can cross a threshold when rounded, and matching only direct keys mis
 * `numeric_auc_boundary` checks AUC polarity, half credit for ties, undefined complete-case AUC and the exact flag threshold.
 * `exact_numeric_comparison` checks that numeric values are compared exactly: a float cast ties 2**53+1 with 2.0**53 and overflows on huge ints.
 * `missingness_is_evidence` checks missingness independently of value ranking, including omitted keys and categorical features.
+* `unseen_category_prior` separates the mean outside the fold from the mean of every row, which differ only when a fold holds a category that no other fold has.
 * `categorical_crossfit` checks training on another fold, unseen values and weighting by comparable pairs.
 * `clean_split_stays_clean` checks unique categories under unequal fold prevalences, empty splits and single-class cases.
 

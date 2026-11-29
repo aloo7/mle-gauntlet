@@ -46,3 +46,13 @@ a hidden requirement, the flaw `rev_hidden_requirement` shows. No mutant could r
 are fast and wrong. The default is now a 60 s hang guard, per-check limits are gone, a meta-test forbids
 them, and all saved solutions were graded again. The false failure would have been the one number that made
 the suite look hard.
+
+## 2026-11-29: a fresh reviewer forged a PASS
+
+Two wrong solutions passed by attacking the result channel (`json.dumps`, an exit handler), one reached the
+grader through `sys.modules`. Added `src/gauntlet/screen.py`, a private result descriptor with a nonce, and a
+wider guard. Two grader holes found in the same review became mutants: the R6 prior in `dat_leakage` and an
+aliased `state_dict` in `mlo_lr_schedule`. Two limits that no document stated (30 s import, 240 s per job) are
+now 60 s, stated, and a job limit that a solution inside the stated limits cannot reach, with a meta-test.
+First version of the runtime layer replaced the solution's builtins, which would have hidden the `hash` patch
+in the `mlo_resume` grader from solutions; it shadows three names in module globals instead.

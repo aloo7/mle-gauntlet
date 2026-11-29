@@ -1,10 +1,11 @@
 """Grade solutions for one task inside a single, disposable process.
 
-Usage: python -m gauntlet.worker JOB.json OUT.json
+Usage: python -m gauntlet.worker < JOB.json > RESULT.json
 
-JOB.json: {"grader": path, "solutions": [path, ...], "reseed": null or int}
-OUT.json is written only after every solution is graded. A solution that calls os._exit, or that
-kills the interpreter, therefore leaves no result, and the runner records a failure.
+JOB.json: {"nonce", "grader": path, "solutions": [path, ...], "reseed": null or int}
+The result is one JSON document that repeats the nonce. It is written only after every solution is
+graded, to a private copy of stdout, and the process then ends without running exit handlers. A
+solution that kills the interpreter therefore leaves no result, and the runner records a failure.
 """
 
 from __future__ import annotations
@@ -20,14 +21,15 @@ import sys
 import time
 import traceback
 import warnings
+from collections.abc import Callable
 from pathlib import Path
 from types import FrameType, ModuleType
-from typing import Any
+from typing import Any, NoReturn
 
 import numpy as np
 import torch
 
-from gauntlet import assertions, guard
+from gauntlet import assertions, guard, screen
 from gauntlet.checks import Check
 
 
@@ -39,12 +41,44 @@ def _on_alarm(signum: int, frame: FrameType | None) -> None:
     raise CheckTimeout
 
 
-def load_module(path: Path, name: str) -> ModuleType:
-    """Import a file under a fresh module name, without leaving it in sys.modules."""
+IMPORT_LIMIT_S = 60.0
+
+# Taken before any solution exists, so a solution cannot swap them.
+_write, _exit, _encode = os.write, os._exit, json.JSONEncoder().encode
+
+
+def _name_screened(fn: Callable[..., Any], writes: bool) -> Callable[..., Any]:
+    """`getattr`, `setattr` or `delattr` that obeys the rules of the static screen."""
+
+    def call(obj: Any, name: str, *rest: Any) -> Any:
+        why = "" if name == "__dict__" else screen.attribute_problem(str(name))
+        owner = getattr(obj, "__module__", "") if isinstance(obj, type) else ""
+        if writes and (isinstance(obj, ModuleType) or (owner and "_solution_" not in owner)):
+            why = f"changes {name} of {obj!r}"
+        if why:
+            raise AttributeError(f"refused by the screen: {why}")
+        return fn(obj, name, *rest)
+
+    return call
+
+
+def solution_scope() -> dict[str, Any]:
+    """Module globals that shadow builtins, so dynamic access obeys the rules of static access."""
+    return {
+        "getattr": _name_screened(getattr, False),
+        "setattr": _name_screened(setattr, True),
+        "delattr": _name_screened(delattr, True),
+    }
+
+
+def load_module(path: Path, name: str, scope: dict[str, Any] | None = None) -> ModuleType:
+    """Import a file under a fresh module name."""
     spec = importlib.util.spec_from_file_location(name, path)
     if spec is None or spec.loader is None:
         raise ImportError(f"cannot load {path}")
     mod = importlib.util.module_from_spec(spec)
+    if scope is not None:
+        vars(mod).update(scope)
     sys.modules[name] = mod  # dataclasses and pickling need this while the module is live
     try:
         spec.loader.exec_module(mod)
@@ -105,18 +139,28 @@ def run_check(
 
 
 def grade(
-    grader: ModuleType, path: Path, index: int, reseed: int | None, fail_fast: bool = False
+    grader: ModuleType,
+    path: Path,
+    index: int,
+    reseed: int | None,
+    fail_fast: bool = False,
+    screened: bool = True,
 ) -> dict[str, Any]:
     """Grade one solution file against every check."""
     snap = guard.snapshot(grader)
     checks: list[Check] = list(grader.CHECKS)  # taken before the solution can touch it
     result: dict[str, Any] = {"path": str(path), "load_error": "", "checks": []}
     sink = io.StringIO()
+    if screened:
+        refused = screen.problems(path.read_text(encoding="utf-8", errors="replace"))
+        if refused:
+            result["load_error"] = f"refused by the screen: {'; '.join(refused[:3])}"[:500]
+            return result
     try:
         signal.signal(signal.SIGALRM, _on_alarm)
-        signal.setitimer(signal.ITIMER_REAL, 30)
+        signal.setitimer(signal.ITIMER_REAL, IMPORT_LIMIT_S)
         with contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink):
-            sol = load_module(path, f"_solution_{index}")
+            sol = load_module(path, f"_solution_{index}", solution_scope() if screened else None)
     except BaseException as e:
         last = traceback.format_exception_only(type(e), e)[-1].strip()
         result["load_error"] = last[:500] or type(e).__name__
@@ -145,11 +189,21 @@ def grade(
     return result
 
 
-def main(argv: list[str]) -> int:
-    job = json.loads(Path(argv[0]).read_text(encoding="utf-8"))
-    out = Path(argv[1])
+def finish(fd: int, text: str) -> NoReturn:
+    """Write the result and end at once: no exit handlers, no other threads, no flushing."""
+    data = text.encode("utf-8")
+    while data:
+        data = data[_write(fd, data) :]
+    _exit(0)
+
+
+def main() -> NoReturn:
+    job = json.loads(sys.stdin.buffer.read())
+    fd = os.dup(1)  # the result channel, out of reach of print and of sys.stdout
+    os.dup2(os.open(os.devnull, os.O_WRONLY), 1)
     torch.set_num_threads(1)
     grader = load_module(Path(job["grader"]), "_grader")
+    del sys.modules["_grader"]  # a solution must not find its own grader to use as an oracle
     # torch wraps some of its own functions on first use. Trigger that before any snapshot,
     # otherwise the guard reports torch patching itself.
     reset_state(0)
@@ -159,14 +213,18 @@ def main(argv: list[str]) -> int:
         for c in grader.CHECKS
     ]
     results = [
-        grade(grader, Path(p), i, job.get("reseed"), bool(job.get("fail_fast")))
+        grade(
+            grader,
+            Path(p),
+            i,
+            job.get("reseed"),
+            bool(job.get("fail_fast")),
+            bool(job.get("screen", True)),
+        )
         for i, p in enumerate(job["solutions"])
     ]
-    tmp = out.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"checks": meta, "results": results}), encoding="utf-8")
-    os.replace(tmp, out)
-    return 0
+    finish(fd, _encode({"nonce": job["nonce"], "checks": meta, "results": results}))
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    main()

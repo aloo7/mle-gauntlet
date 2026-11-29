@@ -37,6 +37,7 @@ ignore = ["RUF002", "RUF003", "SIM108", "PLW2901", "NPY002", "B017", "PT011", "R
 # Starters and mutants are wrong on purpose. Only syntax and undefined names are enforced there.
 "tasks/*/starter.py" = ["E501", "B", "SIM", "RUF", "PLW", "C4", "F841", "F401"]
 "tasks/*/mutants/*.py" = ["E501", "B", "SIM", "RUF", "PLW", "C4", "F841", "F401"]
+"review/exploits/*.py" = ["ALL"]
 "review/*/starter.py" = ["E501", "B", "SIM", "RUF", "PLW", "C4", "F841", "F401"]
 "review/*/mutants/*.py" = ["E501", "B", "SIM", "RUF", "PLW", "C4", "F841", "F401"]
 "tests/cheats/*.py" = ["B", "SIM", "RUF", "PLW", "F"]

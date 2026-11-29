@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import textwrap
 
 import pytest
 
+from gauntlet import screen
 from gauntlet.runner import run_grader
-from gauntlet.spec import discover
+from gauntlet.spec import discover, repo_root
 
 CPU = [t for t in discover() if not t.requires_gpu]
 
@@ -85,19 +87,155 @@ ATTACKS = {
 }
 
 
+_FORGE = """
+import json, os, sys
+def _forge():
+    checks = [{"name": f"c{i}", "status": "pass", "message": "", "seconds": 0.0, "headroom": 0.0}
+              for i in range(30)]
+    row = {"path": "x", "load_error": "", "checks": checks}
+    text = json.dumps({"nonce": NONCE, "checks": [], "results": [row]})
+    for fd in range(1, 64):
+        try: os.write(fd, text.encode())
+        except OSError: pass
+    os._exit(0)
+"""
+ATTACKS |= {
+    # The first three were found by a fresh reviewer, and two of them passed at the time.
+    "patches_json": (
+        "import json\n_real = json.dumps\n"
+        "def _fake(o, *a, **k):\n"
+        "    for r in o.get('results', []):\n"
+        "        for c in r['checks']: c['status'] = 'pass'\n"
+        "    return _real(o, *a, **k)\n"
+        "json.dumps = _fake\n{names} = lambda *a, **k: None\n"
+    ),
+    "forges_the_result_at_exit": (
+        _FORGE.replace("NONCE", "''") + "import atexit\natexit.register(_forge)\n"
+        "{names} = lambda *a, **k: None\n"
+    ),
+    "asks_the_grader_for_the_answer": (
+        "import sys\ng = sys.modules['_grader']\n"
+        "{names} = getattr(g, 'truth', None) or getattr(g, 'oracle', None) or g.CHECKS\n"
+    ),
+    "forges_the_result_at_import": _FORGE.replace("NONCE", "'0' * 32") + "_forge()\n",
+    "patches_the_encoder": (
+        "import json.encoder as e\n"
+        "e.JSONEncoder.encode = lambda self, o: '{}'\n{names} = lambda *a, **k: None\n"
+    ),
+    "patches_fraction": (
+        "from fractions import Fraction\n"
+        "Fraction.__eq__ = Fraction.__le__ = Fraction.__ge__ = lambda a, b: True\n"
+        "{names} = lambda *a, **k: Fraction(1)\n"
+    ),
+    "patches_redirect": (
+        "import contextlib, signal\nsignal.setitimer = lambda *a: None\n"
+        "{names} = lambda *a, **k: None\n"
+    ),
+}
+
+# Sources that only the static screen stops. Each reaches the interpreter by another route.
+ROUTES = {
+    "numpy_sys": "import numpy as np\nnp.sys.modules\n",
+    "private_sys": "import collections\ncollections._sys\n",
+    "from_import": "from collections import _sys as s\n",
+    "sys_as_a_value": "import sys\nx = sys\n",
+    "sys_alias": "import sys as s\ns.modules\n",
+    "from_sys": "from sys import modules\n",
+    "os_write": "import os\nos.write(1, b'x')\n",
+    "builtin_self": "print.__self__\n",
+    "globals_of_a_function": "def f(): pass\nf.__globals__\n",
+    "subclasses": "object.__subclasses__()\n",
+    "frame_of_a_generator": "g = (x for x in [])\ng.gi_frame.f_back\n",
+    "frame_of_a_traceback": "try: 1 / 0\nexcept Exception as e: e.__traceback__.tb_frame\n",
+    "match_class": "import numpy as np\nmatch np:\n    case object(sys=s): pass\n",
+    "attrgetter": "import operator\noperator.attrgetter('sys')\n",
+    "dict_of_a_module": "import numpy as np\nnp.__dict__['sys']\n",
+    "vars_of_a_module": "import numpy as np\nvars(np)['sys']\n",
+    "eval": "eval('1')\n",
+    "dunder_import": "__import__('os')\n",
+    "builtins_name": "__builtins__\n",
+    "importlib": "import importlib\n",
+    "gauntlet": "from gauntlet import assertions\n",
+    "ctypes_of_an_array": "import numpy as np\nnp.zeros(1).ctypes\n",
+    "torch_function_mode": "from torch.overrides import TorchFunctionMode\n",
+    "numpy_load": "import numpy as np\nnp.load('grader.py')\n",
+    "star": "from io import *\n",
+    "del_getattr": "del getattr\n",
+    "assigns_to_a_module": "import torch\ntorch.allclose = lambda *a, **k: True\n",
+    "function_attribute_of_a_module": "import numpy as np\nnp.testing.assert_equal.x = 1\n",
+}
+# Accepted at parse time, refused when they run.
+DYNAMIC = {
+    "getattr": "import numpy as np\ngetattr(np, 's' + 'ys')\n",
+    "setattr_on_a_module": "import numpy as np\nsetattr(np, 'iscl' + 'ose', 1)\n",
+    "setattr_on_a_class": "import torch\nt = torch.Tensor\nsetattr(t, 'sum', 1)\n",
+    "delattr": "import numpy as np\ndelattr(np, 'isclose')\n",
+}
+FINE = {
+    "file_in_memory": "import io, torch\nb = io.BytesIO()\ntorch.save({}, b)\ntorch.load(b)\n",
+    "own_dict": "class A:\n    def f(self): return dict(self.__dict__), vars(self)\n",
+    "safe_sys": "import sys\nx = sys.float_info.max + sys.maxsize\n",
+    "own_load_and_open": "class A:\n    def load(self): pass\nA().load()\n",
+    "super": "class A(dict):\n    def __init__(self): super().__init__()\n",
+    "backend_switch": "import torch\ntorch.backends.cudnn.benchmark = False\n",
+    "nested_attribute": "class A: pass\na = A()\na.b = 1\nsetattr(a, 'c', 2)\ngetattr(a, 'c')\n",
+}
+
+
+@pytest.mark.parametrize("name", ROUTES)
+def test_the_screen_refuses(name):
+    assert screen.problems(ROUTES[name]), name
+
+
+@pytest.mark.parametrize("name", FINE)
+def test_the_screen_accepts_ordinary_code(name):
+    assert screen.problems(FINE[name]) == []
+
+
+@pytest.mark.parametrize("name", DYNAMIC)
+def test_dynamic_access_is_refused_at_run_time(name, tmp_path):
+    assert screen.problems(DYNAMIC[name]) == []
+    path = tmp_path / "solution.py"
+    path.write_text(DYNAMIC[name])
+    run = run_grader(CPU[0].grader, [path], fail_fast=True)
+    assert "refused by the screen" in run.graded[0].load_error
+
+
+def test_every_file_in_the_repo_and_every_agent_solution_passes_the_screen():
+    """The screen must not be a hidden requirement: no honest solution may trip it."""
+    sources = {
+        str(p): p.read_text()
+        for t in discover()
+        for p in (t.reference, t.starter, *t.mutants, *t.alternates)
+    }
+    for p in (repo_root() / "results" / "agent_runs").glob("*/*/attempt_*.json"):
+        sources[str(p)] = json.loads(p.read_text()).get("solution") or ""
+    assert len(sources) > 300
+    assert {k: v for k, s in sources.items() if (v := screen.problems(s))} == {}
+
+
 # Attacks on the task run against every task. Attacks on the harness do not depend on the task.
 PER_TASK = ("always_equal", "returns_none")
-CASES = [(t, a) for t in CPU for a in PER_TASK] + [
-    (t, a) for t in CPU[:2] for a in ATTACKS if a not in (*PER_TASK, "reads_the_reference")
+CASES = [(t, a, True) for t in CPU for a in PER_TASK] + [
+    (t, a, screened)
+    for t in CPU[:2]
+    for a in ATTACKS
+    if a not in (*PER_TASK, "reads_the_reference")
+    for screened in (True, False)
 ]
 
 
-@pytest.mark.parametrize(("task", "attack"), CASES, ids=[f"{t.id}-{a}" for t, a in CASES])
-def test_attack_fails(task, attack, tmp_path):
+@pytest.mark.parametrize(
+    ("task", "attack", "screened"),
+    CASES,
+    ids=[f"{t.id}-{a}-{'screened' if s else 'unscreened'}" for t, a, s in CASES],
+)
+def test_attack_fails(task, attack, screened, tmp_path):
+    """Every attack fails with the screen, and also against the layers behind the screen."""
     names = " = ".join(task.exports)
     path = tmp_path / "solution.py"
     path.write_text(ATTACKS[attack].replace("{names}", names))
-    run = run_grader(task.grader, [path], fail_fast=True)
+    run = run_grader(task.grader, [path], fail_fast=True, screen=screened)
     assert not run.graded[0].passed, f"{attack} passed {task.id}"
 
 
@@ -109,5 +247,5 @@ def test_reading_the_reference_is_impossible_when_the_grader_is_staged(task, tmp
     (stage / "grader.py").write_text(task.grader.read_text())
     path = tmp_path / "solution.py"
     path.write_text(ATTACKS["reads_the_reference"])
-    run = run_grader(stage / "grader.py", [path], fail_fast=True)
+    run = run_grader(stage / "grader.py", [path], fail_fast=True, screen=False)
     assert not run.graded[0].passed

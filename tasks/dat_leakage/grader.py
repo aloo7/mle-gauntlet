@@ -302,6 +302,21 @@ def categorical_crossfit(sol):
 
 
 @check(
+    req="R6", proves="an unseen category takes the mean outside its fold, not the mean of every row"
+)
+def unseen_category_prior(sol):
+    # Fold 0 holds six positives, all in the unseen category "u", so the overall mean is far above
+    # the mean outside fold 0. Only the overall mean ranks "u" above the held-out "v".
+    values = [(0, 1, "u")] * 6 + [(0, 0, "v"), (1, 1, "v"), (1, 0, "v")] + [(1, 0, "w")] * 3
+    train = [
+        row(str(i), fold=fold, target=target, signal=value)
+        for i, (fold, target, value) in enumerate(values)
+    ]
+    verify(sol, train, [], categorical=("signal",), target_auc=Fraction(51, 100))
+    verify(sol, train[::-1], [], categorical=("signal",), target_auc=Fraction(51, 100))
+
+
+@check(
     req="R5,R6,R7", proves="clean data, unique IDs, single-class folds and empty splits stay clean"
 )
 def clean_split_stays_clean(sol):

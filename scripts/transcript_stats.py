@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import json
 import statistics
-from collections import defaultdict
 from typing import Any
 
 from gauntlet.report import write_json
@@ -31,21 +30,20 @@ def calls(path: Any) -> list[str]:
 
 def main() -> None:
     runs = repo_root() / "results" / "agent_runs"
-    per: dict[str, list[tuple[int, bool]]] = defaultdict(list)
-    for path in sorted(runs.glob("claude__*/*/attempt_*.transcript.jsonl")):
-        cs = calls(path)
-        checked = any("python" in c and any(m in c for m in MARKS) for c in cs)
-        per[path.parent.name].append((len(cs), checked))
-    rows = [r for v in per.values() for r in v]
-    data = {
-        "attempts": len(rows),
-        "median_tool_calls": statistics.median(n for n, _ in rows),
-        "max_tool_calls": max(n for n, _ in rows),
-        "attempts_with_self_check": sum(c for _, c in rows),
-        "tool_calls_by_task": {t: [n for n, _ in v] for t, v in sorted(per.items())},
-    }
+    data: dict[str, dict[str, Any]] = {}
+    for base in sorted(runs.glob("claude__*")):
+        rows = []
+        for path in sorted(base.glob("*/attempt_?.transcript.jsonl")):
+            cs = calls(path)
+            rows.append((len(cs), any("python" in c and any(m in c for m in MARKS) for c in cs)))
+        data[base.name] = {
+            "attempts": len(rows),
+            "median_tool_calls": statistics.median(n for n, _ in rows),
+            "max_tool_calls": max(n for n, _ in rows),
+            "attempts_with_self_check": sum(c for _, c in rows),
+        }
     write_json(repo_root() / "results" / "transcript_stats.json", data)
-    print({k: v for k, v in data.items() if k != "tool_calls_by_task"})
+    print(json.dumps(data, indent=2))
 
 
 if __name__ == "__main__":

@@ -35,7 +35,7 @@ def task_table() -> str:
     notes = tomllib.loads((ROOT / "scripts" / "task_notes.toml").read_text(encoding="utf-8"))
     val = {t["id"]: t for t in load("validate")["tasks"]}
     diff = load("difficulty")
-    heads = [cfg.split()[0] for cfg in diff]
+    heads = [cfg.rsplit(" ", 1)[0] for cfg in diff]  # agent and model, without the effort
     out = [
         "| task | camp | what makes it hard | a bug the grader catches | mutants killed | "
         + " | ".join(f"{h} pass@1" for h in heads)
@@ -145,7 +145,12 @@ def application() -> str:
     """Draft application text. The numbers come from results, the sentences do not change."""
     tot, auto = load("validate")["totals"], load("automutate").values()
     review = load("review_audit")["tasks"].values()
-    claude = next(d for cfg, d in load("difficulty").items() if cfg.startswith("claude"))
+    runs = load("difficulty")
+    opus = next(d for cfg, d in runs.items() if "opus" in cfg)
+    haiku = next((d for cfg, d in runs.items() if "haiku" in cfg), None)
+    small = (
+        f" and Claude Haiku 5.5 passed {haiku['passes']} of {haiku['attempts']}" if haiku else ""
+    )
     survivors = sum(x["graded"] - x["killed"] for x in auto)
     text = f"""mle-gauntlet (https://github.com/aloo7/mle-gauntlet, MIT)
 
@@ -166,8 +171,8 @@ requirement, flaky check, wrong reference). The audit flags \
 {sum(r["errors"] > 0 for r in review)} of {len(review)} without being told where to \
 look, and REVIEWS.md has the fix for each.
 
-Measurement, reported as measured: Claude Opus 5.5 passed {claude["passes"]} of \
-{claude["attempts"]} attempts. So the tasks are labelled easy for that agent, and \
+Measurement, reported as measured: Claude Opus 5.5 passed {opus["passes"]} of \
+{opus["attempts"]} attempts{small}. So the tasks are labelled easy for Opus, and \
 DIFFICULTY.md explains why fully specified tasks no longer separate frontier agents and \
 what would.
 

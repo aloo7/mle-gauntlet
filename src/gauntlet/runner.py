@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
 import signal
 import subprocess
 import sys
@@ -11,6 +12,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from gauntlet.spec import Task
 
@@ -23,6 +25,13 @@ THREAD_ENV = {
     "PYTHONDONTWRITEBYTECODE": "1",
     "CUBLAS_WORKSPACE_CONFIG": ":4096:8",
 }
+
+
+# A job with several solutions that runs past BATCH_LIMIT_S is graded again one solution at a time.
+# One solution alone gets SOLO_LIMIT_S, which no solution that respects the import limit and the
+# per-check hang guard can reach. tests/test_meta.py checks that.
+BATCH_LIMIT_S = 240.0
+SOLO_LIMIT_S = 2400.0
 
 
 @dataclass(frozen=True)
@@ -96,72 +105,81 @@ class TaskReport:
         return not self.skipped and not self.problems
 
 
+def _result(raw: str, nonce: str) -> dict[str, Any] | None:
+    """The worker's document, or None unless it is exactly one and repeats the nonce."""
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) and data.get("nonce") == nonce else None
+
+
 def run_grader(
     grader: Path,
     solutions: list[Path],
     *,
     seed_offset: int | None = None,
     reseed: int | None = None,
-    timeout_s: float = 240.0,
+    timeout_s: float | None = None,
     fail_fast: bool = False,
     extra_env: dict[str, str] | None = None,
+    screen: bool = True,
 ) -> GradeRun:
     """Grade `solutions` in one fresh process. A dead worker fails every solution in the job.
 
     With `seed_offset=None` the worker inherits GAUNTLET_SEED_OFFSET from the environment.
+    `screen=False` skips the static screen, so a test can exercise the layers behind it.
     """
     if seed_offset is not None:
         extra_env = {"GAUNTLET_SEED_OFFSET": str(seed_offset), **(extra_env or {})}
+    limit = timeout_s or (SOLO_LIMIT_S if len(solutions) == 1 else BATCH_LIMIT_S)
+    nonce = secrets.token_hex(16)
+    job = {
+        "nonce": nonce,
+        "grader": str(grader.resolve()),
+        "solutions": [str(p.resolve()) for p in solutions],
+        "reseed": reseed,
+        "fail_fast": fail_fast,
+        "screen": screen,
+    }
     with tempfile.TemporaryDirectory(prefix="gauntlet-") as tmp:
-        job, out = Path(tmp) / "job.json", Path(tmp) / "out.json"
-        job.write_text(
-            json.dumps(
-                {
-                    "grader": str(grader.resolve()),
-                    "solutions": [str(p.resolve()) for p in solutions],
-                    "reseed": reseed,
-                    "fail_fast": fail_fast,
-                }
-            ),
-            encoding="utf-8",
-        )
-        env = {**os.environ, **THREAD_ENV}
-        env.update(extra_env or {})
         proc = subprocess.Popen(
-            [sys.executable, "-m", "gauntlet.worker", str(job), str(out)],
-            env=env,
+            [sys.executable, "-m", "gauntlet.worker"],
+            env={**os.environ, **THREAD_ENV, **(extra_env or {})},
             cwd=tmp,
-            stdout=subprocess.DEVNULL,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
             start_new_session=True,
         )
         try:
-            _, err = proc.communicate(timeout=timeout_s)
+            raw, err = proc.communicate(json.dumps(job), timeout=limit)
             why = f"worker exited with code {proc.returncode} and wrote no result: {err[-300:]}"
         except subprocess.TimeoutExpired:
             os.killpg(proc.pid, signal.SIGKILL)
             proc.communicate()
-            why = f"worker exceeded {timeout_s:g} s"
-        if not out.exists():
-            if len(solutions) > 1:
-                # One solution took the process down. Grade each alone so the others keep theirs.
-                runs = [
-                    run_grader(
-                        grader,
-                        [p],
-                        seed_offset=seed_offset,
-                        reseed=reseed,
-                        timeout_s=timeout_s,
-                        fail_fast=fail_fast,
-                        extra_env=extra_env,
-                    )
-                    for p in solutions
-                ]
-                infos = next((r.infos for r in runs if r.infos), ())
-                return GradeRun(infos, tuple(g for r in runs for g in r.graded))
-            return GradeRun((), tuple(Graded(p, why, ()) for p in solutions))
-        data = json.loads(out.read_text(encoding="utf-8"))
+            raw, why = "", f"worker exceeded {limit:g} s"
+    data = _result(raw, nonce)
+    if data is None:
+        if len(solutions) > 1:
+            # One solution took the process down. Grade each alone so the others keep theirs.
+            runs = [
+                run_grader(
+                    grader,
+                    [p],
+                    seed_offset=seed_offset,
+                    reseed=reseed,
+                    timeout_s=timeout_s,
+                    fail_fast=fail_fast,
+                    extra_env=extra_env,
+                    screen=screen,
+                )
+                for p in solutions
+            ]
+            infos = next((r.infos for r in runs if r.infos), ())
+            return GradeRun(infos, tuple(g for r in runs for g in r.graded))
+        return GradeRun((), tuple(Graded(p, why, ()) for p in solutions))
     infos = tuple(CheckInfo(**c) for c in data["checks"])
     graded = tuple(
         Graded(

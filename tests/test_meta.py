@@ -9,8 +9,9 @@ import pytest
 
 from gauntlet.checks import HANG_GUARD_S
 from gauntlet.report import has_valid_header
-from gauntlet.runner import run_grader, validate_task
+from gauntlet.runner import SOLO_LIMIT_S, run_grader, validate_task
 from gauntlet.spec import CAMPS, Task, discover, repo_root
+from gauntlet.worker import IMPORT_LIMIT_S
 
 TASKS = discover()
 CPU = [t for t in TASKS if not t.requires_gpu]
@@ -144,6 +145,13 @@ def test_seed_offset_reaches_the_worker(tmp_path, monkeypatch):
     paths = tmp_path / "grader.py", [tmp_path / "sol.py"]
     assert run_grader(*paths).graded[0].passed
     assert not run_grader(*paths, seed_offset=3).graded[0].passed
+
+
+def test_the_job_limit_cannot_cut_off_a_solution_that_respects_the_stated_limits():
+    """Import limit plus the hang guard of every check must fit inside the solo job limit."""
+    for path in sorted((repo_root() / "tasks").glob("*/grader.py")):
+        checks = path.read_text().count("\n@check(")
+        assert IMPORT_LIMIT_S + checks * HANG_GUARD_S < SOLO_LIMIT_S, path
 
 
 def test_no_check_has_a_time_limit_below_the_hang_guard():

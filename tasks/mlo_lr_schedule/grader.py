@@ -373,6 +373,12 @@ def state_is_a_snapshot(sol):
     for _ in range(40):
         want.append(ctl.get_last_lr())
         ctl.step()
+    # A snapshot is detached both ways: editing it does not reach back into the scheduler.
+    _scramble(a.state_dict())
+    for n in range(34, 40):
+        for x, y in zip(a.get_last_lr(), want[n - 9], strict=True):
+            same_bits(is_number(x), y, f"step {n} after its own state_dict was edited")
+        a.step()
     b = sol.WarmupCosine(sgd([1.0, 1.0]), 5, 0, 0.0, 1)
     b.load_state_dict(sd)
     _scramble(sd)  # b must have copied what it needs

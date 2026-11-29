@@ -29,8 +29,9 @@ PROMPT = """Solve the engineering task described in TASK.md in the current direc
 starter.py is an existing implementation that does not meet the requirements. Write your solution
 to solution.py in the current directory. It is graded automatically against every numbered
 requirement in TASK.md, by checks you cannot see. One failed check fails the task. `python` has
-NumPy and PyTorch (CPU). There is no one to ask, and no network access is needed. Test your own work
-before you finish."""
+NumPy and PyTorch (CPU). solution.py may import those and the parts of the standard library that
+compute, not modules that reach files, processes or the interpreter. There is no one to ask, and
+no network access is needed. Test your own work before you finish."""
 
 WORK_FILES = ["TASK.md", "starter.py"]
 

@@ -55,3 +55,13 @@ Reproduce: `python scripts/case_evidence.py`, key `knife_edge`.
 **Fix.** The default became a 60 second hang guard, the per-check limits were removed, and `test_no_check_has_a_time_limit_below_the_hang_guard` in `tests/test_meta.py` keeps it that way. Every saved solution was graded again and the attempt passes. A failure of an agent is a claim about the task too, and it has to be checked before it is counted.
 
 Reproduce: `python scripts/case_evidence.py`, key `hidden_time_limit_seconds`.
+
+## 7. A forged pass
+
+**What happened.** A reviewer that had not seen the build was told to break the repository. Two of its solutions solved nothing and received a full PASS. One replaced `json.dumps`, so the worker rewrote its own verdict while encoding it. The other registered an exit handler that overwrote the result file after the worker had written it. A third found the grader in `sys.modules` and called its ground truth function.
+
+**Why no gate saw it.** The attack tests aimed at the checks: objects that compare equal, patched NumPy, patched assertions, emptied check lists. The tamper guard watched the libraries the checks use. Nobody had attacked the channel that carries the verdict out of the process, and the author of the guard had written its tests too.
+
+**Fix.** Three layers, each tested without the one before it. A static screen (`src/gauntlet/screen.py`) refuses solutions that reach for files, processes or interpreter internals. The result is encoded by an encoder taken before any solution loads, is written to a private descriptor with a nonce, and the process ends with `os._exit`. The guard also watches `json`, `os`, `signal`, and every module and class the grader names. The exploits are kept in `review/exploits`, and a test requires that no honest solution, including every saved agent attempt, trips the screen. The same review found two wrong solutions that passed a grader; both are now mutants (`dat_leakage/mutants/prior_from_every_row.py`, `mlo_lr_schedule/mutants/state_dict_aliases_lists.py`). Full record: `notes/FRESH_REVIEW.md`.
+
+Reproduce: `python scripts/case_evidence.py`, key `forged_pass`.

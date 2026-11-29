@@ -35,6 +35,8 @@ Full text in [CASE_STUDIES.md](CASE_STUDIES.md). Reproduce with `python scripts/
 
 6. **The only failed agent attempt was our bug.** One Opus attempt failed a memory check after a run of passes. The solution was correct but slow, and a default time limit in the grader, never stated in the task, had killed it. The limit is now a hang guard with a meta-test, every saved solution was graded again, and the false failure was removed even though it was the only number that made the suite look hard.
 
+7. **A forged pass.** A fresh reviewer, told to break the repository, got a full PASS from two solutions that solve nothing: one patched `json.dumps` inside the worker, one overwrote the result file from an exit handler. The existing attacks all aimed at the checks, and nobody had aimed at the channel that carries the verdict. Solutions are now screened before they run, the result travels on a private descriptor with a nonce, and the process ends before exit handlers. Every attack must fail with the screen on and with it off.
+
 ## Review work
 
 Five tasks under `review/flawed/` were broken on purpose, one defect each. Full reviews are in [review/REVIEWS.md](review/REVIEWS.md). Reproduce with `python -m gauntlet audit --root review/flawed --out review_audit`.
@@ -150,7 +152,7 @@ Five tasks under `review/flawed/` were broken on purpose, one defect each. Full 
 ### rag_rank_metrics
 **In 20 seconds.** Ranking metrics look simple and go wrong in the corners: duplicates, short lists, ungraded queries, ties in rank fusion. The task fixes each rule and checks with exact fractions.
 1. *Why must the ideal ranking use documents that were not retrieved?* Otherwise a search that misses the best document can still look perfect.
-2. *What do you do with queries that have no relevant document?* The metrics are undefined, so they are left out of the average. Counting them as zero lowers every system by a constant that says nothing.
+2. *What do you do with queries that have no relevant document?* The metrics are undefined, so they are left out of the average. Counting them as zero multiplies every system by the share of answerable queries, so the same system scores differently on another query mix.
 3. *Why exact fractions in rank fusion?* Two sums can be different and round to the same float, or be equal and differ by addition order. Sort on the exact value and round after.
 
 ## Honest limitations
@@ -161,7 +163,7 @@ Five tasks under `review/flawed/` were broken on purpose, one defect each. Full 
 * Claude models and Codex wrote most of the suite under my brief and were then measured on it. The sandbox keeps the repository and earlier sessions away from them, but they are not independent authors.
 * Attempts lost to infrastructure (time-outs of the service, exhausted credits) and attempts made against an older version of a task are excluded and not counted as passes or failures.
 * Transcripts are scrubbed by a program that removes anything that looks like an email address, a key or a home path. It also removed some matrix-multiply code that looked like an email address. The graded solutions are stored unscrubbed.
-* The tamper guard stops the attacks in `tests/test_cheats.py`. It is not a security boundary against a determined attacker in the same process.
+* Solutions share a process with the checks. The screen, the guard and the private result channel stop the attacks in `tests/test_cheats.py`, and a fresh reviewer forged two passes before they existed. They are not a security boundary against a determined attacker.
 * Automatic mutants cover small edits. They do not prove the absence of a wrong rule shared by the spec and the grader.
 
 ## Draft application text
