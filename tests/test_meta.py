@@ -128,6 +128,8 @@ def test_no_em_or_en_dashes_in_the_repo():
     for p in repo_root().rglob("*"):
         if not p.is_file() or any(x.startswith(".") and x != ".github" for x in p.parts):
             continue
+        if p.suffix == ".pyc":
+            continue  # compiled code holds arbitrary bytes
         if b"\xe2\x80\x93" in (raw := p.read_bytes()) or b"\xe2\x80\x94" in raw:
             bad.append(str(p))
     assert not bad
