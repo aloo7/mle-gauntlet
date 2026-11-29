@@ -1,4 +1,4 @@
-# MUTANT: The last tile of a wide row is stored without a mask, so it writes past the row.
+# MUTANT: With a caller buffer, the last tile of a wide row is stored without a mask.
 # WHY: The next row overwrites the damage, so only guard cells after the row reveal it.
 """Vector softmax for ordinary widths and an online row reduction for wide inputs."""
 
@@ -24,6 +24,7 @@ if triton is not None:
         y_col_stride,
         TILE: tl.constexpr,
         SINGLE: tl.constexpr,
+        CALLER_BUFFER: tl.constexpr,
     ):
         row = tl.program_id(0).to(tl.int64)
         lane = tl.arange(0, TILE).to(tl.int64)
@@ -53,12 +54,17 @@ if triton is not None:
                 col = start + lane
                 valid = col < n
                 values = tl.load(x + col * x_col_stride, mask=valid, other=-float("inf"))
-                tl.store(y + col * y_col_stride, tl.exp(values - row_max) / row_sum)
+                probs = tl.exp(values - row_max) / row_sum
+                if CALLER_BUFFER:
+                    tl.store(y + col * y_col_stride, probs)
+                else:
+                    tl.store(y + col * y_col_stride, probs, mask=valid)
 
 
 def softmax(x, *, out=None):
     if x.ndim != 2 or x.dtype != torch.float32:
         raise ValueError("expected a two-dimensional float32 input")
+    caller_buffer = out is not None
     if out is None:
         out = torch.empty(x.shape, device=x.device, dtype=x.dtype)
     elif out.shape != x.shape or out.dtype != x.dtype or out.device != x.device:
@@ -70,5 +76,7 @@ def softmax(x, *, out=None):
         raise RuntimeError("Triton is required for nonempty input")
     single = n <= 4096
     tile = triton.next_power_of_2(n) if single else 1024
-    _row_softmax[(batch,)](x, out, n, *x.stride(), *out.stride(), TILE=tile, SINGLE=single)
+    _row_softmax[(batch,)](
+        x, out, n, *x.stride(), *out.stride(), TILE=tile, SINGLE=single, CALLER_BUFFER=caller_buffer
+    )
     return out
