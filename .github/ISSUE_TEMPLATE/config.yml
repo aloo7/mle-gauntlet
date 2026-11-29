@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Task standard
+    url: https://github.com/aloo7/mle-gauntlet/blob/main/AUTHORING.md
+    about: What a task must prove before it is accepted

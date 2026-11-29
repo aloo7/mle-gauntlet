@@ -23,6 +23,8 @@ jobs:
       - run: mypy --strict scripts
       - name: generated blocks are current
         run: python scripts/render_docs.py --check
+      - name: charts are current
+        run: python scripts/make_figures.py --check
       - name: no em or en dashes
         run: "! grep -rPI '[\\x{2013}\\x{2014}]' --exclude-dir=.git ."
 

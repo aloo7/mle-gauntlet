@@ -14,12 +14,13 @@ Generated from `results/*.json` by `python scripts/render_docs.py`.
 | result | value | command |
 |---|---|---|
 | Tasks | 26 in 7 camps | `python -m gauntlet list` |
-| Planted mutants killed | 284 of 284 | `python -m gauntlet validate` |
-| Planted mutants that pass the obvious check | 272 of 284 | `python -m gauntlet validate --write` |
-| Correct alternate solutions accepted | 29 of 29 | `python -m gauntlet validate` |
+| Planted bugs (hand-written mutants) killed by the graders | 295 of 295, on 26 of 26 tasks | `TRITON_INTERPRET=1 python -m gauntlet validate` |
+| Planted bugs that get past every check marked obvious | 281 of 295: only a deeper check catches them | `TRITON_INTERPRET=1 python -m gauntlet validate` |
+| Correct alternate solutions, written another way, accepted | 30 of 30 | `TRITON_INTERPRET=1 python -m gauntlet validate` |
+| Machine for the rows above | Linux-6.18.44-fc-v880-x86_64-with-glibc2.39, Python 3.12.3, NumPy 2.5.5, torch 2.15.0+cu132 | `TRITON_INTERPRET=1 python -m gauntlet validate` |
 | Property tests (Hypothesis) in tests/properties | 110 | `pytest tests/properties` |
 | Seeds swept per reference and alternate, failures | 20 seeds, 0 failures | `python scripts/seed_sweep.py --write` |
-| Automatic one-token mutants killed | 1360 of 1464, survivors read one by one in results/automutate_triage.json | `python -m gauntlet automutate` |
+| Automatic mutants killed (a seeded sample of up to 60 single edits per reference) | 1360 of 1464; each survivor is read, explained and categorised in results/automutate_triage.json | `python -m gauntlet automutate` |
 | Flawed review tasks flagged by the audit | 5 of 5 | `python -m gauntlet audit --root review/flawed` |
 | claude claude-haiku-5-5 high: attempts passed | 46 of 48 (mean pass@1 0.96; tasks: 24 easy, 0 mixed, 1 hard) | `python scripts/difficulty.py` |
 | claude claude-opus-5-5 high: attempts passed | 75 of 75 (mean pass@1 1.00; tasks: 25 easy, 0 mixed, 0 hard) | `python scripts/difficulty.py` |
@@ -30,7 +31,7 @@ Generated from `results/*.json` by `python scripts/render_docs.py`.
 | logsumexp within 0.75 ulp, double-double arrays against a Decimal loop: time | 2.6 ms against 555 ms, 217 times faster | `python scripts/performance.py` |
 | Exact blocked top-10, 32 queries x 4000 rows, against a Python loop: time | 1.30 ms against 50 ms, 39 times faster, same indices: True | `python scripts/performance.py` |
 | LSH candidates at Jaccard threshold 0.8 (11 bands of 11), 400 pairs per point | recall 0.863 at 0.85, 0.988 at 0.90, 1.000 at 0.95; false positive rate 0.010 at 0.50, 0.040 at 0.60, 0.220 at 0.70; exact verification then drops every false positive | `python scripts/performance.py` |
-| Machine for the rows above | Darwin arm64, Python 3.11.15, NumPy 2.4.6 | `python scripts/performance.py` |
+| Machine for the timing rows | Darwin arm64, Python 3.11.15, NumPy 2.4.6 | `python scripts/performance.py` |
 <!-- end:headline -->
 
 The five hardest tasks for each agent (lowest pass@1, then longest median time). Every pass rate, interval and failed check is in [results/DIFFICULTY.md](results/DIFFICULTY.md). Reproduce with `python scripts/difficulty.py`.
@@ -78,7 +79,7 @@ The five hardest tasks for each agent (lowest pass@1, then longest median time).
 | [knl_logsumexp](tasks/knl_logsumexp/TASK.md) | kernel | Near the last bit of float64 under heavy cancellation, at array speed | Subtracts the max but then uses log(sum) instead of log1p of the tail | 17/17 | 2/2 | 3/3 | not run |
 | [knl_online_softmax](tasks/knl_online_softmax/TASK.md) | kernel | Tiled attention with a running maximum, masks and constant memory, equal to full attention | Rescales the running numerator when the maximum moves but forgets the running denominator | 9/9 | 2/2 | 3/3 | not run |
 | [knl_topk_throughput](tasks/knl_topk_throughput/TASK.md) | kernel | Exact ties, NaN and exclusions for blocked top-k inside a memory budget and a speed floor | keeps the block top-k with argpartition, which picks arbitrary rows among ties | 9/9 | 2/2 | 3/3 | not run |
-| [knl_triton_softmax](tasks/knl_triton_softmax/TASK.md) | kernel | One fused Triton kernel for any width, stride and output view (GPU task, checked on the CPU interpreter) | Adds zero-valued logits in padded lanes | GPU or Linux only | not run | not run | not run |
+| [knl_triton_softmax](tasks/knl_triton_softmax/TASK.md) | kernel | One fused Triton kernel for any width, stride and output view (GPU task, checked on the CPU interpreter) | Adds zero-valued logits in padded lanes | 11/11 | not run | not run | not run |
 | [mlo_grad_accum](tasks/mlo_grad_accum/TASK.md) | mlops | Uneven micro-batches, regularisation, clipping and empty batches must equal one large batch | Each micro-batch contributes its own mean loss and the step averages the micro-batch means | 12/12 | 2/2 | 3/3 | not run |
 | [mlo_loss_scaling](tasks/mlo_loss_scaling/TASK.md) | mlops | Overflow detection, unscale order, skipped steps and checkpointing of the scaler state | The gradient norm is taken and clipped on the scaled gradients, before they are divided by the scale | 9/9 | 2/2 | 3/3 | not run |
 | [mlo_lr_schedule](tasks/mlo_lr_schedule/TASK.md) | mlops | Closed-form cosine cycles to the last bit, with restartable state and several parameter groups | The half angle is written pi/2 - pi*j/(2L) instead of pi*(L-j)/(2L) | 14/14 | 2/2 | 3/3 | not run |
@@ -100,7 +101,7 @@ Full text in [CASE_STUDIES.md](CASE_STUDIES.md). Reproduce with `python scripts/
 
 6. **The only failed Opus attempt was our bug.** One Opus attempt failed a memory check after a run of passes. The solution was correct but slow, and a default time limit in the grader, never stated in the task, had killed it. The limit is now a hang guard with a meta-test, every saved solution was graded again, and the false failure was removed even though it was then the only number that made the suite look hard.
 
-7. **A forged pass.** A fresh reviewer, told to break the repository, got a full PASS from two solutions that solve nothing: one patched `json.dumps` inside the worker, one overwrote the result file from an exit handler. The existing attacks all aimed at the checks, and nobody had aimed at the channel that carries the verdict. Solutions are now screened before they run, the result travels on a private descriptor with a nonce, and the process ends before exit handlers. Every attack must fail with the screen on and with it off. A second reviewer then walked around the screen through `string.Formatter`, which led to an audit hook that watches events instead of names, and a third found an exemption in that hook.
+7. **A forged pass.** A fresh reviewer, told to break the repository, got a full PASS from two solutions that solve nothing: one patched `json.dumps` inside the worker, one overwrote the result file from an exit handler. The existing attacks all aimed at the checks, and nobody had aimed at the channel that carries the verdict. Solutions are now screened before they run, the result travels on a private descriptor with a nonce, and the process ends before exit handlers. Every attack in `tests/test_cheats.py` must fail with the screen on and with it off; one known route, a frame walk up to the worker's locals, is stopped only by the screen and is recorded as a strict expected failure (case study 7). A second reviewer then walked around the screen through `string.Formatter`, which led to an audit hook that watches events instead of names, and a third found an exemption in that hook.
 
 ## Review work
 
@@ -241,7 +242,7 @@ mle-gauntlet (https://github.com/aloo7/mle-gauntlet, MIT)
 
 An open source suite of 26 ML engineering tasks in 7 camps: inference, evaluation, data, retrieval, MLOps, compression and GPU/kernel work. I designed it around one question: how do you know that a PASS means something?
 
-Each task has a spec, a broken starter, a reference, at least one correct solution written another way, and planted bugs. The grader must accept every correct solution and kill every bug, and a check that catches nothing fails the build. Current result: 284 of 284 planted bugs killed, 29 of 29 alternates accepted. Truth comes from exact arithmetic, brute force or closed forms, never from the reference. Automatic one-token edits of every reference left 104 survivors, and each one has a written explanation.
+Each task has a spec, a broken starter, a reference, at least one correct solution written another way, and planted bugs. The grader must accept every correct solution and kill every bug, and a check that catches nothing fails the build. Current result: 295 of 295 planted bugs killed, 30 of 30 alternates accepted. Truth comes from exact arithmetic, brute force or closed forms, never from the reference. Automatic one-token edits of every reference left 104 survivors, and each one has a written explanation.
 
 Review work: five deliberately broken tasks (loose grader, impossible tolerance, hidden requirement, flaky check, wrong reference). The audit flags 5 of 5 without being told where to look, and REVIEWS.md has the fix for each.
 

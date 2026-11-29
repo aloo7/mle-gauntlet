@@ -1,21 +1,23 @@
 {
  "machine": {
-  "platform": "macOS-26.4.1-arm64-arm-64bit",
-  "processor": "arm",
-  "python": "3.11.15",
-  "numpy": "2.4.6",
-  "torch": "2.15.0"
+  "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39",
+  "processor": "x86_64",
+  "python": "3.12.3",
+  "numpy": "2.5.5",
+  "torch": "2.15.0+cu132"
  },
- "wall_seconds": 52.7,
+ "wall_seconds": 158.5,
  "totals": {
   "tasks": 26,
-  "validated": 25,
-  "skipped": 1,
-  "checks": 317,
-  "mutants": 284,
-  "killed": 284,
-  "alternates": 29,
-  "mutants_passing_obvious_check": 272
+  "camps": 7,
+  "validated": 26,
+  "skipped": 0,
+  "checks": 329,
+  "mutants": 295,
+  "killed": 295,
+  "alternates": 30,
+  "alternates_accepted": 30,
+  "mutants_passing_obvious_check": 281
  },
  "tasks": [
   {
@@ -29,6 +31,7 @@
    "mutants": 13,
    "killed": 13,
    "alternates": 2,
+   "alternates_accepted": 2,
    "mutants_passing_obvious_check": 11,
    "matrix": {
     "actorder_key_after_dead_fix": [
@@ -144,6 +147,7 @@
    "mutants": 10,
    "killed": 10,
    "alternates": 1,
+   "alternates_accepted": 1,
    "mutants_passing_obvious_check": 10,
    "matrix": {
     "activation_clip_minus_128": [
@@ -211,6 +215,7 @@
    "mutants": 13,
    "killed": 13,
    "alternates": 2,
+   "alternates_accepted": 2,
    "mutants_passing_obvious_check": 13,
    "matrix": {
     "dropout_on_hidden": [
@@ -304,6 +309,7 @@
    "mutants": 21,
    "killed": 21,
    "alternates": 1,
+   "alternates_accepted": 1,
    "mutants_passing_obvious_check": 21,
    "matrix": {
     "accepts_wrong_channel": [
@@ -399,6 +405,7 @@
    "mutants": 12,
    "killed": 12,
    "alternates": 1,
+   "alternates_accepted": 1,
    "mutants_passing_obvious_check": 12,
    "matrix": {
     "casefold_first": [
@@ -473,6 +480,7 @@
    "mutants": 11,
    "killed": 11,
    "alternates": 1,
+   "alternates_accepted": 1,
    "mutants_passing_obvious_check": 11,
    "matrix": {
     "bands_divisors_only": [
@@ -545,6 +553,7 @@
    "mutants": 11,
    "killed": 11,
    "alternates": 1,
+   "alternates_accepted": 1,
    "mutants_passing_obvious_check": 11,
    "matrix": {
     "arithmetic_bins": [
@@ -612,6 +621,7 @@
    "mutants": 8,
    "killed": 8,
    "alternates": 1,
+   "alternates_accepted": 1,
    "mutants_passing_obvious_check": 7,
    "matrix": {
     "first_orientation": [
@@ -666,6 +676,7 @@
    "mutants": 8,
    "killed": 8,
    "alternates": 1,
+   "alternates_accepted": 1,
    "mutants_passing_obvious_check": 8,
    "matrix": {
     "early_zero": [
@@ -724,6 +735,7 @@
    "mutants": 11,
    "killed": 11,
    "alternates": 1,
+   "alternates_accepted": 1,
    "mutants_passing_obvious_check": 11,
    "matrix": {
     "chunk_without_inner_causality": [
@@ -838,6 +850,7 @@
    "mutants": 9,
    "killed": 9,
    "alternates": 1,
+   "alternates_accepted": 1,
    "mutants_passing_obvious_check": 9,
    "matrix": {
     "append_never_registers": [
@@ -923,6 +936,7 @@
    "mutants": 10,
    "killed": 10,
    "alternates": 2,
+   "alternates_accepted": 2,
    "mutants_passing_obvious_check": 10,
    "matrix": {
     "penalty_ignores_sign": [
@@ -1001,6 +1015,7 @@
    "mutants": 9,
    "killed": 9,
    "alternates": 1,
+   "alternates_accepted": 1,
    "mutants_passing_obvious_check": 9,
    "matrix": {
     "bonus_from_previous_row": [
@@ -1087,6 +1102,7 @@
    "mutants": 11,
    "killed": 11,
    "alternates": 1,
+   "alternates_accepted": 1,
    "mutants_passing_obvious_check": 11,
    "matrix": {
     "all_ignored_nan": [
@@ -1180,6 +1196,7 @@
    "mutants": 10,
    "killed": 10,
    "alternates": 2,
+   "alternates_accepted": 2,
    "mutants_passing_obvious_check": 9,
    "matrix": {
     "bf16_max_clamp": [
@@ -1263,6 +1280,7 @@
    "mutants": 17,
    "killed": 17,
    "alternates": 1,
+   "alternates_accepted": 1,
    "mutants_passing_obvious_check": 16,
    "matrix": {
     "clipped_gap": [
@@ -1387,6 +1405,7 @@
    "mutants": 9,
    "killed": 9,
    "alternates": 1,
+   "alternates_accepted": 1,
    "mutants_passing_obvious_check": 7,
    "matrix": {
     "causal_ignores_offset": [
@@ -1479,9 +1498,11 @@
    "mutants": 9,
    "killed": 9,
    "alternates": 1,
+   "alternates_accepted": 1,
    "mutants_passing_obvious_check": 9,
    "matrix": {
     "argpartition_ties": [
+     "hand_cases",
      "exact_ties",
      "every_block_size",
      "nan_and_inf",
@@ -1525,7 +1546,8 @@
      "exclusions"
     ],
     "signed_zero_order": [
-     "hand_cases"
+     "hand_cases",
+     "nan_and_inf"
     ],
     "sorts_exclusions_in_place": [
      "inputs_and_outputs"
@@ -1550,10 +1572,84 @@
    "id": "knl_triton_softmax",
    "camp": "kernel",
    "topic": "Triton tiling, stable reductions and strided layouts",
-   "skipped": "requires_gpu",
-   "checks": 0,
-   "ok": false,
-   "problems": []
+   "skipped": "",
+   "checks": 12,
+   "ok": true,
+   "problems": [],
+   "mutants": 11,
+   "killed": 11,
+   "alternates": 1,
+   "alternates_accepted": 1,
+   "mutants_passing_obvious_check": 9,
+   "matrix": {
+    "assumes_input_contiguous": [
+     "input_layouts",
+     "wide_strided_rows"
+    ],
+    "calls_torch_softmax": [
+     "one_fused_launch"
+    ],
+    "clips_wide_rows": [
+     "wide_rows",
+     "wide_strided_rows"
+    ],
+    "column_softmax": [
+     "ordinary_rows",
+     "masked_negative_tail",
+     "large_logits",
+     "single_column",
+     "float32_reduction",
+     "output_guard_cells",
+     "input_layouts",
+     "wide_rows",
+     "wide_strided_rows"
+    ],
+    "half_denominator": [
+     "ordinary_rows",
+     "masked_negative_tail",
+     "large_logits",
+     "float32_reduction",
+     "output_guard_cells",
+     "input_layouts"
+    ],
+    "two_kernels": [
+     "one_fused_launch"
+    ],
+    "unmasked_output": [
+     "output_guard_cells"
+    ],
+    "unshifted_exp": [
+     "large_logits",
+     "single_column"
+    ],
+    "wide_path_assumes_contiguous": [
+     "wide_strided_rows"
+    ],
+    "wide_tail_unmasked": [
+     "wide_strided_rows"
+    ],
+    "zero_padding": [
+     "masked_negative_tail",
+     "output_guard_cells",
+     "input_layouts",
+     "wide_rows",
+     "wide_strided_rows"
+    ]
+   },
+   "starter_failed": [
+    "ordinary_rows",
+    "masked_negative_tail",
+    "large_logits",
+    "single_column",
+    "float32_reduction",
+    "output_guard_cells",
+    "input_layouts",
+    "wide_rows",
+    "wide_strided_rows",
+    "empty_inputs",
+    "one_fused_launch",
+    "rejects_invalid_metadata"
+   ]
   },
   {
    "id": "mlo_grad_accum",
@@ -1566,6 +1662,7 @@
    "mutants": 12,
    "killed": 12,
    "alternates": 1,
+   "alternates_accepted": 1,
    "mutants_passing_obvious_check": 11,
    "matrix": {
     "clip_per_micro_batch": [
@@ -1667,6 +1764,7 @@
    "mutants": 9,
    "killed": 9,
    "alternates": 1,
+   "alternates_accepted": 1,
    "mutants_passing_obvious_check": 8,
    "matrix": {
     "clip_before_unscale": [
@@ -1741,6 +1839,7 @@
    "mutants": 14,
    "killed": 14,
    "alternates": 1,
+   "alternates_accepted": 1,
    "mutants_passing_obvious_check": 14,
    "matrix": {
     "angle_subtraction": [
@@ -1822,6 +1921,7 @@
    "mutants": 14,
    "killed": 14,
    "alternates": 1,
+   "alternates_accepted": 1,
    "mutants_passing_obvious_check": 13,
    "matrix": {
     "checkpoint_saves_trainable_only": [
@@ -1905,6 +2005,7 @@
    "mutants": 8,
    "killed": 8,
    "alternates": 1,
+   "alternates_accepted": 1,
    "mutants_passing_obvious_check": 7,
    "matrix": {
     "deduped_query": [
@@ -1964,6 +2065,7 @@
    "mutants": 13,
    "killed": 13,
    "alternates": 1,
+   "alternates_accepted": 1,
    "mutants_passing_obvious_check": 13,
    "matrix": {
     "any_evidence": [
@@ -2037,6 +2139,7 @@
    "mutants": 12,
    "killed": 12,
    "alternates": 1,
+   "alternates_accepted": 1,
    "mutants_passing_obvious_check": 11,
    "matrix": {
     "dense_ties": [

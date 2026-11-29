@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use these tasks, graders or the validation method, please cite the repository."
+title: "mle-gauntlet: ML engineering tasks with graders proven against planted bugs"
+type: software
+authors:
+  - family-names: Tiwary
+    given-names: Ayush
+license: MIT
+repository-code: "https://github.com/aloo7/mle-gauntlet"
+version: 0.1.0
+date-released: 2026-11-29
+abstract: >-
+  A suite of machine learning engineering tasks in which every grader must accept the
+  reference and an independently written correct solution, reject a realistic broken
+  starter, and kill every hand-planted bug before any coding agent is measured on it.
+  Ground truth comes from exact arithmetic, brute force or closed forms, never from the
+  reference. Includes an automatic mutation sweep, an auditor for broken tasks, a layered
+  anti-cheat harness, and a measurement of coding agents with Wilson intervals.
+keywords:
+  - benchmark
+  - evaluation
+  - mutation testing
+  - machine learning engineering
+  - coding agents
+  - reward hacking

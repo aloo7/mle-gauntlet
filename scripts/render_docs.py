@@ -26,9 +26,21 @@ def load(name: str) -> Any:
     return json.loads((ROOT / "results" / f"{name}.json").read_text(encoding="utf-8"))
 
 
+def validate_cmd() -> str:
+    """The command behind results/validate.json: the Triton task needs its CPU interpreter."""
+    skipped = any(t["skipped"] for t in load("validate")["tasks"])
+    gpu = any(t.requires_gpu for t in discover())
+    return f"{'TRITON_INTERPRET=1 ' if gpu and not skipped else ''}python -m gauntlet validate"
+
+
+def validate_machine() -> str:
+    m = load("validate")["machine"]
+    return f"{m['platform']}, Python {m['python']}, NumPy {m['numpy']}, torch {m['torch']}"
+
+
 def validate_block() -> str:
     text = (ROOT / "results" / "validate.txt").read_text(encoding="utf-8").rstrip()
-    return f"```\n$ python -m gauntlet validate\n{text}\n```"
+    return f"```\n$ {validate_cmd()}\n{text}\n```"
 
 
 def task_table() -> str:
@@ -70,23 +82,26 @@ def headline() -> str:
     sweep = load("seed_sweep").values()
     seeds = max(t["offsets"] for t in sweep)
     sweep_fails = sum(len(t["failures"]) for t in sweep)
+    cmd = f"`{validate_cmd()}`"
     rows = [
-        ("Tasks", f"{tot['tasks']} in 7 camps", "`python -m gauntlet list`"),
+        ("Tasks", f"{tot['tasks']} in {camps()} camps", "`python -m gauntlet list`"),
         (
-            "Planted mutants killed",
-            f"{tot['killed']} of {tot['mutants']}",
-            "`python -m gauntlet validate`",
+            "Planted bugs (hand-written mutants) killed by the graders",
+            f"{tot['killed']} of {tot['mutants']}, on {tot['validated']} of {tot['tasks']} tasks",
+            cmd,
         ),
         (
-            "Planted mutants that pass the obvious check",
-            f"{tot['mutants_passing_obvious_check']} of {tot['mutants']}",
-            "`python -m gauntlet validate --write`",
+            "Planted bugs that get past every check marked obvious",
+            f"{tot['mutants_passing_obvious_check']} of {tot['mutants']}: only a deeper check "
+            "catches them",
+            cmd,
         ),
         (
-            "Correct alternate solutions accepted",
-            f"{tot['alternates']} of {tot['alternates']}",
-            "`python -m gauntlet validate`",
+            "Correct alternate solutions, written another way, accepted",
+            f"{tot['alternates_accepted']} of {tot['alternates']}",
+            cmd,
         ),
+        ("Machine for the rows above", validate_machine(), cmd),
         (
             "Property tests (Hypothesis) in tests/properties",
             f"{given}",
@@ -98,8 +113,9 @@ def headline() -> str:
             "`python scripts/seed_sweep.py --write`",
         ),
         (
-            "Automatic one-token mutants killed",
-            f"{killed} of {graded}, survivors read one by one in results/automutate_triage.json",
+            "Automatic mutants killed (a seeded sample of up to 60 single edits per reference)",
+            f"{killed} of {graded}; each survivor is read, explained and categorised in "
+            "results/automutate_triage.json",
             "`python -m gauntlet automutate`",
         ),
         (
@@ -120,7 +136,7 @@ def headline() -> str:
     perf = load("performance")
     for p in perf["measurements"]:
         rows.append((p["what"], p["result"], "`python scripts/performance.py`"))
-    rows.append(("Machine for the rows above", perf["machine"], "`python scripts/performance.py`"))
+    rows.append(("Machine for the timing rows", perf["machine"], "`python scripts/performance.py`"))
     return "| result | value | command |\n|---|---|---|\n" + "\n".join(
         f"| {a} | {b} | {c} |" for a, b, c in rows
     )
@@ -154,14 +170,14 @@ def application() -> str:
     survivors = sum(x["graded"] - x["killed"] for x in auto)
     text = f"""mle-gauntlet (https://github.com/aloo7/mle-gauntlet, MIT)
 
-An open source suite of {tot["tasks"]} ML engineering tasks in 7 camps: inference, \
+An open source suite of {tot["tasks"]} ML engineering tasks in {camps()} camps: inference, \
 evaluation, data, retrieval, MLOps, compression and GPU/kernel work. I designed it \
 around one question: how do you know that a PASS means something?
 
 Each task has a spec, a broken starter, a reference, at least one correct solution \
 written another way, and planted bugs. The grader must accept every correct solution and \
 kill every bug, and a check that catches nothing fails the build. Current result: \
-{tot["killed"]} of {tot["mutants"]} planted bugs killed, {tot["alternates"]} of \
+{tot["killed"]} of {tot["mutants"]} planted bugs killed, {tot["alternates_accepted"]} of \
 {tot["alternates"]} alternates accepted. Truth comes from exact arithmetic, brute force \
 or closed forms, never from the reference. Automatic one-token edits of every reference \
 left {survivors} survivors, and each one has a written explanation.
@@ -183,7 +199,183 @@ including the mistakes."""
     return f"```text\n{text}\n```"
 
 
+CAMP_NAMES = {
+    "inference": "Inference",
+    "evaluation": "Evaluation",
+    "data": "Data",
+    "retrieval": "Retrieval",
+    "mlops": "MLOps",
+    "compression": "Compression",
+    "kernel": "GPU / kernel",
+}
+
+
+def camps() -> int:
+    return len({t.camp for t in discover()})
+
+
+def hero() -> str:
+    tot, auto = load("validate")["totals"], load("automutate").values()
+    graded, killed = sum(x["graded"] for x in auto), sum(x["killed"] for x in auto)
+    opus = next(d for cfg, d in load("difficulty").items() if "opus" in cfg)
+    cells = [
+        (f"{tot['killed']} / {tot['mutants']}", "planted bugs killed"),
+        (f"{tot['alternates_accepted']} / {tot['alternates']}", "correct alternates accepted"),
+        (f"{tot['tasks']} tasks", f"in {camps()} camps"),
+        (f"{killed} / {graded}", "automatic mutants killed"),
+        (f"{opus['passes']} / {opus['attempts']}", "attempts passed by Claude Opus 5.5"),
+    ]
+    return " · ".join(f"**{a}** {b}" for a, b in cells)
+
+
+def camp_table() -> str:
+    val = {t["id"]: t for t in load("validate")["tasks"]}
+    out = ["| camp | tasks | what they cover | planted bugs killed |", "|---|---|---|---|"]
+    for camp, name in CAMP_NAMES.items():
+        tasks = [t for t in discover() if t.camp == camp]
+        if not tasks:
+            continue
+        links = ", ".join(f"[{t.id}](tasks/{t.id}/TASK.md)" for t in tasks)
+        topics = "; ".join(dict.fromkeys(t.topic for t in tasks))
+        ran = [val[t.id] for t in tasks if not val[t.id]["skipped"]]
+        bugs = f"{sum(v['killed'] for v in ran)} of {sum(v['mutants'] for v in ran)}"
+        out.append(f"| {name} | {links} | {topics} | {bugs} |")
+    return "\n".join(out)
+
+
+def picture(name: str, alt: str) -> str:
+    alt = alt.replace('"', "'")
+    return (
+        "<picture>\n"
+        f'  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/{name}-dark.svg">\n'
+        f'  <img alt="{alt}" src="docs/figures/{name}-light.svg">\n'
+        "</picture>"
+    )
+
+
+def fig_mutants() -> str:
+    v = load("validate")
+    tot, tasks = v["totals"], [t for t in v["tasks"] if not t["skipped"]]
+    big = max(tasks, key=lambda t: t["mutants"])
+    return picture(
+        "mutants",
+        f"Bar chart of planted bugs per task for {len(tasks)} tasks. All {tot['killed']} of "
+        f"{tot['mutants']} are killed. {tot['mutants_passing_obvious_check']} of them get past "
+        f"every check marked obvious and are caught only by a deeper check. The task with the "
+        f"most planted bugs is {big['id']} with {big['mutants']}.",
+    )
+
+
+def fig_agents() -> str:
+    diff = load("difficulty")
+    summary = "; ".join(f"{cfg}: {d['passes']} of {d['attempts']}" for cfg, d in diff.items())
+    ids = {tid for d in diff.values() for tid in d["tasks"]}
+    split = sorted(
+        tid
+        for tid in ids
+        if len({d["tasks"][tid]["pass_at_1"] for d in diff.values() if tid in d["tasks"]}) > 1
+    )
+    return picture(
+        "agents",
+        f"Dot plot of pass@1 per task with 95% Wilson intervals. Attempts passed: {summary}. "
+        f"The agents differ only on {', '.join(split) or 'no task'}; elsewhere every agent "
+        "passed every attempt, and the intervals are wide because attempts are few.",
+    )
+
+
+def fig_performance() -> str:
+    perf = load("performance")
+    parts = [f"{m['what']}: {m['result']}" for m in perf["measurements"][:5]]
+    return picture(
+        "performance",
+        "Dot plot on a log scale of four reference solutions against naive baselines, measured "
+        f"on {perf['machine']}. " + ". ".join(parts) + ".",
+    )
+
+
+def fig_automutate() -> str:
+    auto, triage = load("automutate").values(), load("automutate_triage").values()
+    graded, killed = sum(x["graded"] for x in auto), sum(x["killed"] for x in auto)
+    counts: dict[str, int] = {}
+    for entries in triage:
+        for e in entries:
+            counts[e["category"]] = counts.get(e["category"], 0) + 1
+    reasons = "; ".join(f"{n} {c}" for c, n in sorted(counts.items(), key=lambda kv: -kv[1]))
+    return picture(
+        "automutate",
+        f"Bar chart: {killed} of {graded} automatic single-edit mutants of the references are "
+        f"killed. The {graded - killed} survivors, by reason: {reasons}.",
+    )
+
+
+def findings() -> str:
+    """Findings as a short report. Sentences fixed, numbers from results."""
+    diff, tot = load("difficulty"), load("validate")["totals"]
+    rows = []
+    for cfg, d in diff.items():
+        n = sorted({r["attempts"] for r in d["tasks"].values()})
+        per = f"{n[0]}" if len(n) == 1 else f"{n[0]} to {n[-1]}"
+        rows.append(
+            f"| {cfg} | {len(d['tasks'])} | {per} | {d['passes']} of {d['attempts']} "
+            f"| {d['tasks_easy']} / {d['tasks_mixed']} / {d['tasks_hard']} |"
+        )
+    hard = [
+        (cfg, tid, r)
+        for cfg, d in diff.items()
+        for tid, r in d["tasks"].items()
+        if r["passes"] < r["attempts"]
+    ]
+    misses = "; ".join(
+        f"{cfg} on {tid}: {r['passes']} of {r['attempts']}, failing "
+        + ", ".join(f"`{c}`" for c in r["failed_checks"])
+        for cfg, tid, r in hard
+    )
+    opus = next(d for cfg, d in diff.items() if "opus" in cfg)
+    first = next(iter(opus["tasks"].values()))
+    lo, hi = first["wilson_95"]
+    ids = {tid for d in diff.values() for tid in d["tasks"]}
+    split = [
+        tid
+        for tid in ids
+        if len({d["tasks"][tid]["pass_at_1"] for d in diff.values() if tid in d["tasks"]}) > 1
+    ]
+    return "\n".join(
+        [
+            "**Question.** Once a task is fully specified and its grader is proven against "
+            "planted bugs, does it still separate frontier coding agents?",
+            "",
+            f"**Method.** {tot['tasks']} tasks, graders proven on {tot['mutants']} planted bugs "
+            f"and {tot['alternates']} alternate solutions. Each agent got `TASK.md` and "
+            "`starter.py` in a fresh sandbox, after a probe confirmed it could not read the "
+            "reference, grader or mutants. Pass@1 per task with a 95% Wilson interval.",
+            "",
+            "| agent and model | tasks | attempts per task | attempts passed "
+            "| tasks easy / mixed / hard |",
+            "|---|---|---|---|---|",
+            *rows,
+            "",
+            f"**Findings.** The tasks barely separate these agents: {len(split)} of {len(ids)} "
+            f"tasks produced any difference. Every miss: {misses or 'none'}. "
+            "The adversary that did separate was the harness itself: three fresh reviewer agents "
+            "forged a PASS before the verdict channel was hardened (case study 7).",
+            "",
+            f"**Limitations.** With {first['attempts']} attempts, a perfect score only bounds "
+            "pass@1 to "
+            f"[{lo:.2f}, {hi:.2f}]. The measured models also helped write the suite, so they are "
+            "not independent of it. The agent runner uses the macOS sandbox. Difficulty labels "
+            "in `task.toml` are the author's prior and were not recalibrated after measurement.",
+        ]
+    )
+
+
 BLOCKS: dict[str, Callable[[], str]] = {
+    "hero": hero,
+    "camps": camp_table,
+    "fig_mutants": fig_mutants,
+    "fig_agents": fig_agents,
+    "fig_performance": fig_performance,
+    "fig_automutate": fig_automutate,
+    "findings": findings,
     "validate": validate_block,
     "tasks": task_table,
     "headline": headline,

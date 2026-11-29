@@ -33,7 +33,7 @@ A task in this repository is a measuring instrument. It is finished when it meas
 * A solution that calls `os._exit` or crashes the interpreter: results are written only at the end, so there is no result, and no result is a failure.
 * A solution that loops forever or catches `Exception` broadly: each check runs under an alarm that raises a `BaseException`.
 
-The checks and the solution share one process, because the checks observe in-place mutation, RNG state, callbacks, autograd and peak allocations. A shared process cannot be a security boundary: the layers above stop every attack in `tests/test_cheats.py` and raise the cost of the next one. Run solutions you do not trust in a container as well. `python -m gauntlet agent-eval` runs agents in their own sandbox and keeps graders out of it.
+The checks and the solution share one process, because the checks observe in-place mutation, RNG state, callbacks, autograd and peak allocations. A shared process cannot be a security boundary: the layers above stop every attack in `tests/test_cheats.py` and raise the cost of the next one. One route is stopped by the screen alone: a frame walk with `sys._getframe` and `f_back` up to the worker's locals, which no audit event reports (case study 7). Run solutions you do not trust in a container as well. `python -m gauntlet agent-eval` runs agents in their own sandbox and keeps graders out of it.
 
 ## Merge checklist
 

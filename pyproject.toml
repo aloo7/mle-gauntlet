@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "mle-gauntlet"
 version = "0.1.0"
-description = "Frontier-hard ML engineering tasks with graders that are proven against planted bugs, and measured against frontier coding agents."
+description = "ML engineering tasks whose graders are proven against planted bugs before coding agents are measured on them."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -13,7 +13,7 @@ authors = [{ name = "Ayush Tiwary" }]
 dependencies = ["numpy>=1.26,<3", "torch>=2.4"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "pytest-xdist>=3.6", "hypothesis>=6.100", "ruff>=0.8,<1", "mypy>=1.13,<3"]
+dev = ["pytest>=8", "pytest-xdist>=3.6", "hypothesis>=6.100", "ruff>=0.8,<1", "mypy>=1.13,<3", "pillow>=10.1"]
 gpu = ["triton>=3.0; sys_platform == 'linux'"]
 
 [project.scripts]

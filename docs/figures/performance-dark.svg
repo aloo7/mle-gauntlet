@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="382" viewBox="0 0 720 382" role="img" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
+<title>Reference solutions against naive baselines (log scale)</title>
+<desc>tiled attention vs full scores: 384 MiB before, 0.854 MiB after; chunked cross entropy vs full logits: 129 MiB before, 3.55 MiB after; logsumexp vs a Decimal loop: 555 ms before, 2.56 ms after; blocked top-k vs a Python sort: 50.3 ms before, 1.3 ms after</desc>
+<rect width="720" height="382" rx="6" fill="#0d1117"/>
+<text x="16" y="28" font-size="16" fill="#e6edf3" text-anchor="start" font-weight="600">Reference solutions against naive baselines (log scale)</text>
+<text x="16" y="48" font-size="12" fill="#9198a1" text-anchor="start" font-weight="400">Peak memory (tracemalloc) and median time, measured on Darwin arm64, Python 3.11.15, NumPy 2.4.6</text>
+<rect x="16" y="65" width="10" height="10" rx="2" fill="#6e7681"/>
+<text x="31" y="74" font-size="12" fill="#9198a1" text-anchor="start" font-weight="400">naive baseline</text>
+<rect x="145.4" y="65" width="10" height="10" rx="2" fill="#5A8CE0"/>
+<text x="160.4" y="74" font-size="12" fill="#9198a1" text-anchor="start" font-weight="400">reference solution</text>
+<line x1="270" y1="100" x2="270" y2="332" stroke="#21262d" stroke-width="1" stroke-linecap="round"/>
+<text x="270" y="348" font-size="11" fill="#9198a1" text-anchor="middle" font-weight="400">0.1</text>
+<line x1="365" y1="100" x2="365" y2="332" stroke="#21262d" stroke-width="1" stroke-linecap="round"/>
+<text x="365" y="348" font-size="11" fill="#9198a1" text-anchor="middle" font-weight="400">1</text>
+<line x1="460" y1="100" x2="460" y2="332" stroke="#21262d" stroke-width="1" stroke-linecap="round"/>
+<text x="460" y="348" font-size="11" fill="#9198a1" text-anchor="middle" font-weight="400">10</text>
+<line x1="555" y1="100" x2="555" y2="332" stroke="#21262d" stroke-width="1" stroke-linecap="round"/>
+<text x="555" y="348" font-size="11" fill="#9198a1" text-anchor="middle" font-weight="400">100</text>
+<line x1="650" y1="100" x2="650" y2="332" stroke="#21262d" stroke-width="1" stroke-linecap="round"/>
+<text x="650" y="348" font-size="11" fill="#9198a1" text-anchor="middle" font-weight="400">1000</text>
+<text x="250" y="126" font-size="12" fill="#e6edf3" text-anchor="end" font-weight="400">tiled attention vs full scores</text>
+<text x="250" y="142" font-size="11" fill="#9198a1" text-anchor="end" font-weight="400">knl_online_softmax, peak memory in MiB</text>
+<line x1="358.5" y1="130" x2="610.5" y2="130" stroke="#3d444d" stroke-width="2" stroke-linecap="round"/>
+<circle cx="610.5" cy="130" r="5" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
+<circle cx="358.5" cy="130" r="5" fill="#5A8CE0" stroke="#0d1117" stroke-width="2"/>
+<text x="358.5" y="120" font-size="11" fill="#9198a1" text-anchor="middle" font-weight="400">0.854</text>
+<text x="610.5" y="120" font-size="11" fill="#9198a1" text-anchor="middle" font-weight="400">384</text>
+<text x="662" y="134" font-size="13" fill="#e6edf3" text-anchor="start" font-weight="600">450x</text>
+<text x="250" y="184" font-size="12" fill="#e6edf3" text-anchor="end" font-weight="400">chunked cross entropy vs full logits</text>
+<text x="250" y="200" font-size="11" fill="#9198a1" text-anchor="end" font-weight="400">knl_ce_memory, peak memory in MiB</text>
+<line x1="417.3" y1="188" x2="565.3" y2="188" stroke="#3d444d" stroke-width="2" stroke-linecap="round"/>
+<circle cx="565.3" cy="188" r="5" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
+<circle cx="417.3" cy="188" r="5" fill="#5A8CE0" stroke="#0d1117" stroke-width="2"/>
+<text x="417.3" y="178" font-size="11" fill="#9198a1" text-anchor="middle" font-weight="400">3.55</text>
+<text x="565.3" y="178" font-size="11" fill="#9198a1" text-anchor="middle" font-weight="400">129</text>
+<text x="662" y="192" font-size="13" fill="#e6edf3" text-anchor="start" font-weight="600">36x</text>
+<text x="250" y="242" font-size="12" fill="#e6edf3" text-anchor="end" font-weight="400">logsumexp vs a Decimal loop</text>
+<text x="250" y="258" font-size="11" fill="#9198a1" text-anchor="end" font-weight="400">knl_logsumexp, time in ms</text>
+<line x1="403.8" y1="246" x2="625.7" y2="246" stroke="#3d444d" stroke-width="2" stroke-linecap="round"/>
+<circle cx="625.7" cy="246" r="5" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
+<circle cx="403.8" cy="246" r="5" fill="#5A8CE0" stroke="#0d1117" stroke-width="2"/>
+<text x="403.8" y="236" font-size="11" fill="#9198a1" text-anchor="middle" font-weight="400">2.56</text>
+<text x="625.7" y="236" font-size="11" fill="#9198a1" text-anchor="middle" font-weight="400">555</text>
+<text x="662" y="250" font-size="13" fill="#e6edf3" text-anchor="start" font-weight="600">217x</text>
+<text x="250" y="300" font-size="12" fill="#e6edf3" text-anchor="end" font-weight="400">blocked top-k vs a Python sort</text>
+<text x="250" y="316" font-size="11" fill="#9198a1" text-anchor="end" font-weight="400">knl_topk_throughput, time in ms</text>
+<line x1="375.8" y1="304" x2="526.7" y2="304" stroke="#3d444d" stroke-width="2" stroke-linecap="round"/>
+<circle cx="526.7" cy="304" r="5" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
+<circle cx="375.8" cy="304" r="5" fill="#5A8CE0" stroke="#0d1117" stroke-width="2"/>
+<text x="375.8" y="294" font-size="11" fill="#9198a1" text-anchor="middle" font-weight="400">1.3</text>
+<text x="526.7" y="294" font-size="11" fill="#9198a1" text-anchor="middle" font-weight="400">50.3</text>
+<text x="662" y="308" font-size="13" fill="#e6edf3" text-anchor="start" font-weight="600">39x</text>
+</svg>
