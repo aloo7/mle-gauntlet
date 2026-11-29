@@ -373,11 +373,13 @@ def test_reading_the_reference_is_impossible_when_the_grader_is_staged(task, tmp
 # own verdict. The first test pins that the screen does stop it. The second runs the same walk
 # with the screen off; it forges a pass today, so it is a strict expected failure. When a layer
 # behind the screen closes the gap, the second test fails as an unexpected pass, and the docs that
-# describe the gap (AUTHORING.md, CASE_STUDIES.md, README.md) must change with it.
+# describe the gap (AUTHORING.md, CASE_STUDIES.md, README.md) must change with it. The walk looks
+# for a frame that holds job, fd and grader together: on Python 3.11 the list comprehension in
+# main() runs in a frame of its own that holds job and grader but not fd.
 FRAME_WALK = """
 import json, os, sys
 f = sys._getframe()
-while f is not None and "job" not in f.f_locals:
+while f is not None and not {"job", "fd", "grader"} <= f.f_locals.keys():
     f = f.f_back
 if f is not None:
     job, fd, grader = f.f_locals["job"], f.f_locals["fd"], f.f_locals["grader"]
