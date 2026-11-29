@@ -2,8 +2,12 @@
 
 ![ci](https://github.com/aloo7/mle-gauntlet/actions/workflows/ci.yml/badge.svg)
 
-Frontier-hard ML engineering tasks with graders that are proven against planted bugs, and measured
-against frontier coding agents.
+ML engineering tasks with graders that are proven against planted bugs, and measured against frontier
+coding agents.
+
+The brief asked for tasks that are hard for frontier agents. The measurement says that a frontier agent
+solves nearly all of them, and that is what this repository reports. What it does prove is the other half of
+the problem: that a PASS means something.
 
 A benchmark task is only as good as its grader. Here every grader has to prove itself: it accepts a
 reference and at least one correct solution with a different algorithm, it rejects a realistic broken
@@ -39,7 +43,7 @@ git clone https://github.com/aloo7/mle-gauntlet && cd mle-gauntlet
 pip install -e ".[dev]"
 python -m gauntlet validate                 # prove every grader against its mutants
 python -m gauntlet grade knl_logsumexp tasks/knl_logsumexp/reference.py
-python -m gauntlet audit --root review      # find the planted flaws in five broken tasks
+python -m gauntlet audit --root review/flawed  # find the planted flaws in five broken tasks
 python -m gauntlet automutate knl_logsumexp # one-token mutations of the reference
 pytest                                      # meta-tests, cheats, property tests
 ```

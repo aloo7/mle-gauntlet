@@ -7,6 +7,7 @@ evidence a reviewer needs to agree or disagree with it.
 from __future__ import annotations
 
 import ast
+import builtins
 import re
 from collections.abc import Iterator
 from dataclasses import asdict, dataclass
@@ -203,6 +204,15 @@ def _dotted(node: ast.AST) -> str:
 
 
 def _seeding(task: Task, tree: ast.AST) -> Iterator[Finding]:
+    modules: set[str] = set()
+    seeded: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            modules.update(a.asname or a.name for a in node.names)
+        if isinstance(node, ast.Call) and node.args:
+            head, _, tail = _dotted(node.func).rpartition(".")
+            if tail in ("seed", "manual_seed"):
+                seeded.add(head)
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
@@ -211,8 +221,13 @@ def _seeding(task: Task, tree: ast.AST) -> Iterator[Finding]:
         bad = ""
         if tail == "default_rng" and not node.args:
             bad = f"{name}() without a seed"
-        elif head in ("np.random", "numpy.random", "random", "torch") and tail in (
-            _UNSEEDED | {"random", "sample"}
+        elif (
+            head in ("np.random", "numpy.random", "random", "torch")
+            and tail in (_UNSEEDED | {"random", "sample"})
+            # A task about global generators seeds them itself. A local called `random` is not
+            # the module. Repeated runs (flaky-check) still catch a draw made before its seed.
+            and head not in seeded
+            and not (head == "random" and "random" not in modules)
         ):
             bad = f"{name}() draws from global state"
         elif any(
@@ -257,7 +272,8 @@ def _expected_exceptions(tree: ast.AST) -> dict[str, int]:
         ):
             first = node.args[0]
             for e in first.elts if isinstance(first, ast.Tuple) else [first]:
-                if isinstance(e, ast.Name):
+                # Skip variables and exception classes that the grader itself defines and throws.
+                if isinstance(e, ast.Name) and hasattr(builtins, e.id):
                     out.setdefault(e.id, node.lineno)
     return out
 

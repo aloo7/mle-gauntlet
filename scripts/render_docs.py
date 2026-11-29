@@ -91,7 +91,7 @@ def headline() -> str:
         (
             "Flawed review tasks flagged by the audit",
             f"{flagged} of {len(review)}",
-            "`python -m gauntlet audit --root review`",
+            "`python -m gauntlet audit --root review/flawed`",
         ),
     ]
     for cfg, d in load("difficulty").items():

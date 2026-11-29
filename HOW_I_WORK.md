@@ -13,7 +13,9 @@ This repository was built with coding agents, heavily, and I want that to be pla
 | Agent measurements | Claude Code and Codex in an isolated sandbox, see `results/DIFFICULTY.md` |
 | Final review | reviewer agents that had not seen the build, see `notes/FRESH_REVIEW.md` |
 
-The batch of each task is in `notes/SPECS.md`. After the builders finished, Claude Opus 5.5 read every grader against its spec, ran the automatic mutants and repaired what they found. Codex wrote some tasks that Codex was later measured on. The measured runs cannot read the repository, earlier sessions or saved memories, and `results/DIFFICULTY.md` reports both agents on every task so the two authorship groups can be compared.
+The batch of each task is in `notes/SPECS.md`. After the builders finished, Claude Opus 5.5 read every grader against its spec, ran the automatic mutants and repaired what they found. Codex wrote some tasks that Codex was later measured on, and Claude models wrote the rest and Claude was measured on them, so neither agent is independent of the suite. The measured runs cannot read the repository, earlier sessions or saved memories. Codex ran out of credits partway through, so its numbers cover only part of the suite with one attempt each. `results/DIFFICULTY.md` shows the coverage of each agent and does not fill the gap.
+
+The build also overspent. Running builder, reviewer and fixer agents side by side used far more of a weekly usage limit than the job deserved. The measurement phase ran under a hard cost cap in the harness (`agent-eval --cap`), and verification moved from agents to scripts. That is the order I would start with next time.
 
 ## The rules I hold agents to
 

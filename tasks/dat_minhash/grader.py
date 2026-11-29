@@ -676,6 +676,18 @@ def verification_and_call_discipline(sol):
         f"exact_jaccard ran on {sum(seen.values())} pairs, expected {len(info['cands'])}",
     )
 
+    # Called with the keyword arguments left out, the documented 128, 5 and 0 apply.
+    want_d, _ = t_pipeline(docs, threshold, 128, 5, 0)
+    expect(
+        want_d["pairs"] != t_pipeline(docs, threshold, 128, 6, 0)[0]["pairs"],
+        "grader self-check: the shingle width shows in the result",
+    )
+    with Spy(sol) as spy:
+        exact_equal(sol.near_duplicates(docs, threshold), want_d, "default keyword arguments")
+    expect(spy.cp_calls[0][0].shape[1] == 128, "the default num_perm is 128")
+    want_1, _ = t_pipeline(docs, threshold, 1, 5, 0)
+    exact_equal(sol.near_duplicates(docs, threshold, num_perm=1), want_1, "num_perm=1")
+
     # J equal to the threshold counts: 4 / 8 = 0.5. Find a seed where the pair is a candidate.
     tied = ["abcd", "abcdefgh"]
     for s in range(400):
@@ -778,6 +790,7 @@ def errors_and_empty_inputs(sol):
         ),
         (ValueError, lambda: sol.minhash(u64([P]), ok_a, ok_b)),
         (ValueError, lambda: sol.minhash(u64([2**63 + 1]), ok_a, ok_b)),
+        (ValueError, lambda: sol.minhash(np.array([5, -1], dtype=np.int64), ok_a, ok_b)),
         (ValueError, lambda: sol.estimate_jaccard(ok1, u64([1, 2, 3]))),
         (
             ValueError,

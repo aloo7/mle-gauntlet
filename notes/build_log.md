@@ -25,3 +25,14 @@ Dated, in order, written while it happened. CASE_STUDIES.md only uses entries fr
 
 ## knl_fp8_cast: a property test that contradicted the spec
 * The full run of 04:31 failed `test_bfloat16_is_a_nearest_neighbour`. Hypothesis produced a negative NaN. The spec says every NaN becomes the one canonical code, so its sign is dropped, and the test demanded that the sign survive. Earlier runs had never drawn a negative NaN. The test was wrong, the reference was right. Fixed in the test.
+
+## 2026-11-29: reading the survivors of the automatic mutants
+
+111 of 1464 edits survived. Reading each one in context found five real holes: default arguments nobody
+called with (`dat_minhash` k and num_perm, `inf_kv_cache` rollback, `mlo_resume` shuffle and
+warmup_steps), a range check tested only on a one-element array, the smallest legal shapes in
+`cmp_gptq`, and `num_perm=1` in `dat_minhash`. Assertions and five planted mutants added; no TASK.md
+changed. The audit of the real suite flagged three tasks, all false alarms (a local variable named
+`random`, a grader that seeds the global generators on purpose, exception names that are loop variables):
+`audit.py` now tells them apart. The README quick start told readers to run the review audit on a folder
+that holds no tasks, so it printed "0 of 0"; corrected.

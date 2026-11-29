@@ -357,6 +357,14 @@ def group_sizes(sol):
             w = g.normal(size=(2, 8))
             want = truth(w, x, 3, gs, 1 / 16, False)
         agree(call(sol, w, x, 3, gs, 1 / 16), want, f"group_size {gs}")
+    # the smallest legal shapes: one row, one column, one sample
+    for rows, cols, n in ((1, 3, 4), (2, 1, 4), (1, 1, 1)):
+        for _ in range(40):
+            w, x = g.normal(size=(rows, cols)), np.ones((n, cols)) + corr_x(g, n, cols)
+            want = truth(w, x, 3, -1, 1 / 16, False)
+            if want.margin > 1e-4:
+                break
+        agree(call(sol, w, x, 3, -1, 1 / 16), want, f"shape {rows, cols, n}")
 
 
 @check(

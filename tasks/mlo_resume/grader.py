@@ -255,6 +255,10 @@ def adam_matches_hand_truth(sol):
         model.modes and all(model.modes) and model.batch_sizes == [4, 4, 2] * 2 + [4, 4],
         f"forward saw modes {model.modes} and batches {model.batch_sizes}",
     )
+    # left out, warmup_steps is 0 and shuffle is on
+    explicit, *_ = make(sol, seed=5, warmup=0, shuffle=True)
+    implicit = sol.Run(Net(0), Data(), mse, seed=5, batch_size=4, lr=0.05)
+    expect(implicit.advance(4) == explicit.advance(4), "default warmup_steps or shuffle differs")
     # three epochs of 10 minus the two batches of the third that never ran: nothing is read ahead
     expect(data.reads == list(range(10)) * 2 + list(range(8)), f"reads were {data.reads}")
 

@@ -271,6 +271,10 @@ def eviction_sizes(sol):
     r.decode(chunk(g, 3, 0, 8))
     r.truncate(1)
     r.decode(chunk(g, 3, 1, 8))
+    # rollback defaults to 0: the cache then keeps exactly the window
+    obj = sol.CachedAttention(*weights(g, 8), 2, window=3)
+    obj.prefill(chunk(g, 1, 5, 8), torch.ones(1, 5, dtype=torch.bool))
+    exact_equal(obj.cache_sizes(), [3], "cache_sizes() with the default rollback")
     # rollback is independent of the window: with no window it must not cap or evict anything
     r = Run(sol, g, window=None, rollback=3, sizes=True)
     r.prefill(*batch(g, [1, 0, 3], 5, 8))
